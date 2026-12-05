@@ -1,0 +1,6 @@
+{
+  "name": "Polyforge Arcade",
+  "description": "Ten playable 3D browser games built with Three.js: Crash Lab, Neon Drift Rush, One More Jump, Tiny Arena, Portal Puzzler, Island Forge, Blob Brawl, Deep Sea Salvage, Tower Tactics 3D, and Pet Planet.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
