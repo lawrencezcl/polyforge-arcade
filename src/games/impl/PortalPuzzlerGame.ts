@@ -178,7 +178,7 @@ export class PortalPuzzlerGame implements IGameModule {
       this.ctx.audio.click();
     }
 
-    if (next.dead) {
+    if (next.dead || next.moves > level.parMoves * 2 + 2) {
       this.ctx.audio.hit();
       this.particles.burst(wx, 0.9, wz, 16, 0xef4444, 7, 1);
       this.state = createPortalState(level);
@@ -187,7 +187,7 @@ export class PortalPuzzlerGame implements IGameModule {
     }
 
     if (next.won) {
-      const lvlScore = Math.max(100, 400 - (next.moves - level.parMoves) * 25);
+      const lvlScore = Math.max(120, 450 - Math.max(0, next.moves - level.parMoves) * 25);
       this.score += lvlScore;
       this.ctx.audio.victory();
       this.particles.burst(wx, 1.2, wz, 22, 0x10b981, 8, 1.1);
@@ -236,7 +236,7 @@ export class PortalPuzzlerGame implements IGameModule {
 
     if (phase === 'title') {
       this.boardGroup.rotation.y = elapsed * 0.35;
-      this.ctx.camera.position.set(0, 11, 13);
+      this.ctx.camera.position.set(0, 12, 14);
       this.ctx.camera.lookAt(0, 0.5, 0);
       return;
     }
@@ -254,22 +254,24 @@ export class PortalPuzzlerGame implements IGameModule {
     this.playerMesh.position.z = THREE.MathUtils.damp(this.playerMesh.position.z, tz, 16, dt);
     this.playerShadow.position.set(this.playerMesh.position.x, 0.07, this.playerMesh.position.z);
 
-    this.ctx.camera.position.set(0, 12.5, 13.5);
+    const camScale = level.size >= 7 ? 15.2 : 12.8;
+    this.ctx.camera.position.set(0, camScale, camScale + 1.0);
     this.ctx.camera.lookAt(0, 0.4, 0);
   }
 
   public getHudSnapshot(): HudSnapshot {
     const level = PORTAL_LEVELS[this.levelIdx];
+    const maxMoves = level.parMoves * 2 + 2;
     return {
       score: Math.round(this.score),
       best: Math.round(this.best),
       primaryLabel: 'Chamber',
       primaryValue: `${this.levelIdx + 1}/${PORTAL_LEVELS.length}`,
       secondaryLabel: 'Moves',
-      secondaryValue: `${this.state.moves} (Par ${level.parMoves})`,
+      secondaryValue: `${this.state.moves}/${maxMoves} (Par ${level.parMoves})`,
       tertiaryLabel: 'Score',
       tertiaryValue: `${Math.round(this.score)}`,
-      statusBanner: level.name,
+      statusBanner: `${level.name} · Overload at ${maxMoves} Moves`,
       summaryMetrics: [
         { label: 'Puzzle Score', value: `${Math.round(this.score)}` },
         { label: 'Chamber', value: `${this.levelIdx + 1}/${PORTAL_LEVELS.length}` },

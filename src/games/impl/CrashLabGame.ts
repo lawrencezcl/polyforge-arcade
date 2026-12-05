@@ -8,7 +8,7 @@ import {
   disposeObject3D,
   ParticlePool,
 } from '../shared/threeHelpers';
-import { computeCrashImpactScore, type CrashReplayEvent } from '../shared/rules';
+import { CRASH_BAY_SPECS, computeCrashImpactScore, type CrashReplayEvent } from '../shared/rules';
 
 type ToolKind = 'spring' | 'bomb' | 'fan' | 'bumper';
 
@@ -39,6 +39,19 @@ interface DynamicBlock {
   disturbed: boolean;
 }
 
+interface StaticBarrier {
+  mesh: THREE.Mesh;
+  x: number;
+  y: number;
+  z: number;
+  hw: number;
+  hh: number;
+  hd: number;
+  isMoving: boolean;
+  baseZ: number;
+  phase: number;
+}
+
 const _raycaster = new THREE.Raycaster();
 const _ndc = new THREE.Vector2();
 const _floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -59,21 +72,24 @@ export class CrashLabGame implements IGameModule {
 
   private placedTools: PlacedTool[] = [];
   private blocks: DynamicBlock[] = [];
+  private barriers: StaticBarrier[] = [];
   private replayLog: CrashReplayEvent[] = [];
 
   private selectedTool: ToolKind = 'spring';
-  private toolBudget = 5;
+  private toolBudget = 4;
   private launched = false;
   private launchElapsed = 0;
   private hitstopTimer = 0;
   private trauma = 0;
   private score = 0;
+  private totalScore = 0;
   private best = 0;
   private combo = 1;
   private targetsHit = 0;
   private totalTargets = 0;
-  private challengeIdx = 1;
+  private bayIdx = 0;
   private finished = false;
+  private statusNote = 'Click Floor to Place Tools';
 
   public mount(ctx: GameContext): void {
     this.ctx = ctx;
@@ -90,7 +106,6 @@ export class CrashLabGame implements IGameModule {
       keyPos: [12, 20, 14],
     });
 
-    // Chamber floor with industrial grid
     const floorTex = createGridFloorTexture('#1e293b', '#334155', '#f59e0b', ctx.renderer, 10);
     const floorMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
@@ -103,7 +118,6 @@ export class CrashLabGame implements IGameModule {
     floor.receiveShadow = true;
     this.root.add(floor);
 
-    // Chamber back & side safety rails
     const wallMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.65, metalness: 0.4 });
     const railMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.35, metalness: 0.5 });
 
@@ -116,7 +130,6 @@ export class CrashLabGame implements IGameModule {
     stripe.position.set(0, 1.2, -13);
     this.root.add(stripe);
 
-    // Launch catapult ramp on the left
     const rampBase = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.7, 2.8), wallMat);
     rampBase.position.set(-8.5, 0.35, 0);
     rampBase.castShadow = true;
@@ -126,7 +139,6 @@ export class CrashLabGame implements IGameModule {
     pad.position.set(-8.2, 0.82, 0);
     this.root.add(pad);
 
-    // Dummy
     this.dummy = buildCrashDummy(0xf59e0b);
     this.dummy.rotation.y = Math.PI / 2;
     this.root.add(this.dummy);
@@ -196,7 +208,6 @@ export class CrashLabGame implements IGameModule {
   }
 
   private resetStage(): void {
-    // Clear old placed tools & blocks
     for (const t of this.placedTools) {
       this.root.remove(t.mesh);
       disposeObject3D(t.mesh);
@@ -208,17 +219,27 @@ export class CrashLabGame implements IGameModule {
       b.mesh.geometry.dispose();
     }
     this.blocks = [];
+
+    for (const bar of this.barriers) {
+      this.root.remove(bar.mesh);
+      bar.mesh.geometry.dispose();
+    }
+    this.barriers = [];
     this.replayLog = [];
 
+    const spec = CRASH_BAY_SPECS[this.bayIdx];
     this.launched = false;
     this.launchElapsed = 0;
     this.finished = false;
     this.score = 0;
     this.combo = 1;
     this.targetsHit = 0;
-    this.toolBudget = 5;
+    this.toolBudget = spec.budget;
     this.hitstopTimer = 0;
     this.trauma = 0;
+    this.statusNote = spec.shieldWall
+      ? `${spec.name}: Arcade Over/Around Blast Shield`
+      : `${spec.name}: Click Floor to Place Tools`;
 
     this.dummyPos.set(-8.2, 0.94, 0);
     this.dummyVel.set(0, 0, 0);
@@ -227,7 +248,37 @@ export class CrashLabGame implements IGameModule {
     this.dummy.position.copy(this.dummyPos);
     this.dummy.rotation.set(this.dummyRot.x, this.dummyRot.y, this.dummyRot.z);
 
-    // Spawn destructible target stack on the right
+    // Armored concrete shield wall (Bays 2-4)
+    if (spec.shieldWall) {
+      const shieldGeo = new THREE.BoxGeometry(0.9, 3.2, 5.2);
+      const shieldMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.4, metalness: 0.7 });
+      const shield = new THREE.Mesh(shieldGeo, shieldMat);
+      const sx = spec.baseX - 3.6;
+      shield.position.set(sx, 1.6, 0);
+      shield.castShadow = true;
+      shield.receiveShadow = true;
+      this.root.add(shield);
+      this.barriers.push({ mesh: shield, x: sx, y: 1.6, z: 0, hw: 0.55, hh: 1.65, hd: 2.65, isMoving: false, baseZ: 0, phase: 0 });
+    }
+
+    // Moving security patrol drone shield (Bays 3-4)
+    if (spec.movingBlocker) {
+      const droneGeo = new THREE.BoxGeometry(0.85, 2.5, 2.2);
+      const droneMat = new THREE.MeshStandardMaterial({
+        color: 0xef4444,
+        emissive: 0x7f1d1d,
+        emissiveIntensity: 0.7,
+        roughness: 0.3,
+        metalness: 0.6,
+      });
+      const drone = new THREE.Mesh(droneGeo, droneMat);
+      const dx = 1.6;
+      drone.position.set(dx, 1.4, 0);
+      drone.castShadow = true;
+      this.root.add(drone);
+      this.barriers.push({ mesh: drone, x: dx, y: 1.4, z: 0, hw: 0.5, hh: 1.35, hd: 1.15, isMoving: true, baseZ: 0, phase: 0 });
+    }
+
     const crateGeo = new THREE.BoxGeometry(1.15, 1.15, 1.15);
     const crateMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.75, metalness: 0.08 });
     const targetMat = new THREE.MeshStandardMaterial({
@@ -238,17 +289,14 @@ export class CrashLabGame implements IGameModule {
       metalness: 0.25,
     });
 
-    const cols = 3;
-    const rows = 3 + (this.challengeIdx % 2);
-    const baseX = 5.5 + (this.challengeIdx % 3) * 1.2;
     let tCount = 0;
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        const isTarget = r === rows - 1 || (r === 1 && c === 1);
+    for (let r = 0; r < spec.rows; r++) {
+      for (let c = 0; c < spec.cols; c++) {
+        const isTarget = r === spec.rows - 1 || (r === 1 && c === 1) || (this.bayIdx >= 2 && r === 2 && c === spec.cols - 1);
         const mesh = new THREE.Mesh(crateGeo.clone(), isTarget ? targetMat.clone() : crateMat.clone());
-        const x = baseX + c * 1.3;
+        const x = spec.baseX + c * 1.3;
         const y = 0.58 + r * 1.18;
-        const z = (c - 1) * 1.35;
+        const z = (c - (spec.cols - 1) / 2) * 1.35;
         mesh.position.set(x, y, z);
         mesh.castShadow = true;
         mesh.receiveShadow = true;
@@ -276,8 +324,9 @@ export class CrashLabGame implements IGameModule {
     }
     this.totalTargets = tCount;
 
-    // Pre-place one helpful spring pad so launching immediately produces fun action
-    this.placeToolAt('spring', -2.5, 0, true);
+    if (this.bayIdx === 0) {
+      this.placeToolAt('spring', -2.5, 0, true);
+    }
   }
 
   private placeToolAt(kind: ToolKind, x: number, z: number, freeStarter = false): boolean {
@@ -298,6 +347,8 @@ export class CrashLabGame implements IGameModule {
   }
 
   public start(): void {
+    this.bayIdx = 0;
+    this.totalScore = 0;
     this.resetStage();
   }
 
@@ -322,7 +373,7 @@ export class CrashLabGame implements IGameModule {
       if (!this.launched) {
         this.launched = true;
         this.launchElapsed = 0;
-        this.dummyVel.set(14.5, 9.5, (Math.random() - 0.5) * 1.2);
+        this.dummyVel.set(14.5, 9.2, 0);
         this.dummyAngVel.set(2.5, 1.5, -5.5);
         this.replayLog.push({
           t: 0,
@@ -334,7 +385,7 @@ export class CrashLabGame implements IGameModule {
         this.particles.burst(this.dummyPos.x, 1.0, this.dummyPos.z, 14, 0xf59e0b, 7, 1.1);
       }
     } else if (actionId === 'quick-place') {
-      const rx = -1 + Math.random() * 6;
+      const rx = -1.5 + Math.random() * 5.2;
       const rz = (Math.random() - 0.5) * 4;
       this.placeToolAt(this.selectedTool, rx, rz);
     } else if (actionId === 'reset') {
@@ -354,11 +405,17 @@ export class CrashLabGame implements IGameModule {
   public update(dt: number, elapsed: number, phase: GamePhase): void {
     this.particles.update(dt);
 
-    // Animate spinning fans
     for (const t of this.placedTools) {
       if (t.kind === 'fan') {
         const rotor = t.mesh.getObjectByName('rotor');
         if (rotor) rotor.rotation.z += dt * 12;
+      }
+    }
+
+    for (const bar of this.barriers) {
+      if (bar.isMoving) {
+        bar.z = bar.baseZ + Math.sin(elapsed * (2.2 + this.bayIdx * 0.45) + bar.phase) * 4.5;
+        bar.mesh.position.z = bar.z;
       }
     }
 
@@ -378,7 +435,6 @@ export class CrashLabGame implements IGameModule {
       this.hitstopTimer -= dt;
     } else if (this.launched) {
       this.launchElapsed += dt;
-      // Dummy physics
       this.dummyVel.y -= 20 * dt;
       this.dummyPos.addScaledVector(this.dummyVel, dt);
       this.dummyRot.addScaledVector(this.dummyAngVel, dt);
@@ -395,7 +451,6 @@ export class CrashLabGame implements IGameModule {
         this.dummyAngVel.multiplyScalar(0.82);
       }
 
-      // Arena bounds bounce
       if (this.dummyPos.x > 16 || this.dummyPos.x < -16) {
         this.dummyVel.x *= -0.6;
         this.dummyPos.x = THREE.MathUtils.clamp(this.dummyPos.x, -16, 16);
@@ -405,49 +460,63 @@ export class CrashLabGame implements IGameModule {
         this.dummyPos.z = THREE.MathUtils.clamp(this.dummyPos.z, -11, 11);
       }
 
-      // Check placed tools
+      // Shield walls & moving drone collision
+      for (const bar of this.barriers) {
+        if (
+          Math.abs(this.dummyPos.x - bar.x) < bar.hw + 0.5 &&
+          Math.abs(this.dummyPos.y - bar.y) < bar.hh + 0.5 &&
+          Math.abs(this.dummyPos.z - bar.z) < bar.hd + 0.5
+        ) {
+          this.dummyVel.x = -Math.abs(this.dummyVel.x) * 0.65 - 2;
+          this.dummyPos.x = bar.x - bar.hw - 0.55;
+          this.trauma = Math.min(1, this.trauma + 0.35);
+          this.ctx.audio.hit();
+          this.particles.burst(this.dummyPos.x, this.dummyPos.y, this.dummyPos.z, 10, 0x94a3b8, 6, 0.9);
+        }
+      }
+
+      // Placed tools
       for (const tool of this.placedTools) {
         const dx = this.dummyPos.x - tool.x;
         const dz = this.dummyPos.z - tool.z;
         const distSq = dx * dx + dz * dz;
         if (tool.kind === 'fan' && distSq < 12) {
           this.dummyVel.x += 22 * dt;
-          this.dummyVel.y += 12 * dt;
+          this.dummyVel.y += 14 * dt;
         }
         if (distSq < 2.25 && this.dummyPos.y < 2.1 && !tool.triggered) {
           tool.triggered = true;
           if (tool.kind === 'spring') {
-            this.dummyVel.y = 13.5;
-            this.dummyVel.x += 5.5;
+            this.dummyVel.y = 14.5;
+            this.dummyVel.x += 6.2;
             this.score += 120;
             this.ctx.audio.jump();
             this.particles.burst(tool.x, 0.6, tool.z, 12, 0x22c55e, 6, 1);
           } else if (tool.kind === 'bomb') {
-            this.dummyVel.y = 14;
-            this.dummyVel.x += 9;
+            this.dummyVel.y = 14.5;
+            this.dummyVel.x += 9.5;
             this.trauma = Math.min(1, this.trauma + 0.75);
             this.hitstopTimer = 0.05;
             this.score += 220;
             this.ctx.audio.explosion();
             this.particles.burst(tool.x, 0.8, tool.z, 26, 0xef4444, 11, 1.4);
             tool.mesh.visible = false;
-            // Blast nearby blocks
             for (const b of this.blocks) {
               const bdx = b.x - tool.x;
               const bdz = b.z - tool.z;
               const bd = Math.hypot(bdx, bdz) || 0.1;
-              if (bd < 7.5) {
+              if (bd < 7.8) {
                 b.disturbed = true;
-                const force = (1 - bd / 7.5) * 18;
+                const force = (1 - bd / 7.8) * 19;
                 b.vx += (bdx / bd) * force;
                 b.vy += force * 0.7;
                 b.vz += (bdz / bd) * force;
               }
             }
           } else if (tool.kind === 'bumper') {
-            this.dummyVel.x *= -0.9;
-            this.dummyVel.x += 8;
-            this.dummyVel.y = 8;
+            this.dummyVel.x = Math.abs(this.dummyVel.x) + 8;
+            this.dummyVel.y = 9;
+            this.dummyVel.z += (this.dummyPos.z >= 0 ? -1 : 1) * 4;
             this.score += 150;
             this.ctx.audio.hit();
             this.particles.burst(tool.x, 0.9, tool.z, 12, 0xec4899, 7, 1);
@@ -455,7 +524,7 @@ export class CrashLabGame implements IGameModule {
         }
       }
 
-      // Dummy vs blocks + block physics
+      // Dummy vs blocks + block chain collapse
       for (const b of this.blocks) {
         const dx = b.x - this.dummyPos.x;
         const dy = b.y - this.dummyPos.y;
@@ -464,7 +533,7 @@ export class CrashLabGame implements IGameModule {
         if (dist < 1.45) {
           b.disturbed = true;
           const speed = this.dummyVel.length();
-          const push = Math.max(5, speed * 0.85);
+          const push = Math.max(5.5, speed * 0.88);
           const nx = dx / (dist || 0.01);
           const ny = Math.max(0.25, dy / (dist || 0.01));
           const nz = dz / (dist || 0.01);
@@ -473,31 +542,17 @@ export class CrashLabGame implements IGameModule {
           b.vz += nz * push;
           this.dummyVel.multiplyScalar(0.84);
 
-          // Wake stacked/adjacent blocks
           for (const other of this.blocks) {
-            if (!other.disturbed && Math.hypot(other.x - b.x, other.z - b.z) < 2.1) {
+            if (!other.disturbed && Math.hypot(other.x - b.x, other.z - b.z) < 2.15) {
               other.disturbed = true;
-              other.vx += nx * push * 0.45;
-              other.vz += nz * push * 0.45;
+              other.vx += nx * push * 0.5;
+              other.vz += nz * push * 0.5;
             }
-          }
-
-          if (!b.hit) {
-            b.hit = true;
-            if (b.isTarget) this.targetsHit++;
-            this.combo = Math.min(5, this.combo + 0.5);
-            const pts = computeCrashImpactScore(push, this.combo, b.isTarget);
-            this.score += pts;
-            this.trauma = Math.min(1, this.trauma + (b.isTarget ? 0.55 : 0.25));
-            if (b.isTarget) this.hitstopTimer = 0.04;
-            this.ctx.audio.hit();
-            this.particles.burst(b.x, b.y, b.z, b.isTarget ? 18 : 8, b.isTarget ? 0xef4444 : 0xf59e0b, 7, 1);
           }
         }
 
         if (!b.disturbed) continue;
 
-        // Integrate disturbed block
         b.vy -= 20 * dt;
         b.x += b.vx * dt;
         b.y += b.vy * dt;
@@ -512,24 +567,44 @@ export class CrashLabGame implements IGameModule {
         b.rz -= b.vx * dt * 0.8;
         b.mesh.position.set(b.x, b.y, b.z);
         b.mesh.rotation.set(b.rx, b.ry, b.rz);
+
+        if (!b.hit && Math.hypot(b.vx, b.vz) > 2.2) {
+          b.hit = true;
+          if (b.isTarget) this.targetsHit++;
+          this.combo = Math.min(5, this.combo + 0.5);
+          const pts = computeCrashImpactScore(Math.hypot(b.vx, b.vy, b.vz), this.combo, b.isTarget);
+          this.score += pts;
+          this.trauma = Math.min(1, this.trauma + (b.isTarget ? 0.45 : 0.15));
+          if (b.isTarget) this.hitstopTimer = 0.03;
+          this.ctx.audio.hit();
+          this.particles.burst(b.x, b.y, b.z, b.isTarget ? 14 : 6, b.isTarget ? 0xef4444 : 0xf59e0b, 6, 0.9);
+        }
       }
 
       this.dummy.position.copy(this.dummyPos);
       this.dummy.rotation.set(this.dummyRot.x, this.dummyRot.y, this.dummyRot.z);
 
-      // End round after 7 seconds or when settled after 2.5s
+      const spec = CRASH_BAY_SPECS[this.bayIdx];
+      const reqTargets = Math.max(1, Math.ceil(this.totalTargets * spec.requiredRatio));
+
       if (
         !this.finished &&
-        (this.launchElapsed > 7 || (this.launchElapsed > 2.5 && this.dummyVel.lengthSq() < 0.35))
+        (this.launchElapsed > 6.5 || (this.launchElapsed > 2.4 && this.dummyVel.lengthSq() < 0.35))
       ) {
-        this.finished = true;
-        if (this.score > this.best) {
-          this.best = this.score;
+        const wonBay = this.targetsHit >= reqTargets;
+        this.totalScore += this.score;
+        if (this.totalScore > this.best) {
+          this.best = this.totalScore;
           this.ctx.onScoreUpdate?.(this.best);
         }
-        const won = this.targetsHit >= Math.max(1, Math.ceil(this.totalTargets * 0.5));
-        if (won) this.challengeIdx++;
-        this.ctx.onFinishRun(this.score, won, this.getHudSnapshot());
+        if (wonBay && this.bayIdx + 1 < CRASH_BAY_SPECS.length) {
+          this.bayIdx++;
+          this.ctx.audio.victory();
+          this.resetStage();
+          return;
+        }
+        this.finished = true;
+        this.ctx.onFinishRun(Math.round(this.totalScore), wonBay, this.getHudSnapshot());
       }
     }
 
@@ -537,7 +612,6 @@ export class CrashLabGame implements IGameModule {
     const sScale = Math.max(0.35, 1 - this.dummyPos.y * 0.08);
     this.dummyShadow.scale.setScalar(sScale);
 
-    // Smooth camera follow + trauma shake
     const targetCamX = this.launched ? THREE.MathUtils.clamp(this.dummyPos.x * 0.45, -4, 7) : 0;
     const shake = this.trauma * this.trauma * 0.45;
     this.ctx.camera.position.x = THREE.MathUtils.damp(this.ctx.camera.position.x, targetCamX, 5, dt) + (Math.random() - 0.5) * shake;
@@ -547,26 +621,29 @@ export class CrashLabGame implements IGameModule {
   }
 
   public getHudSnapshot(): HudSnapshot {
+    const spec = CRASH_BAY_SPECS[this.bayIdx];
+    const reqTargets = Math.max(1, Math.ceil(this.totalTargets * spec.requiredRatio));
+    const displayScore = Math.round(this.totalScore + this.score);
     return {
-      score: Math.round(this.score),
+      score: displayScore,
       best: Math.round(this.best),
-      primaryLabel: 'Score',
-      primaryValue: `${Math.round(this.score)}`,
+      primaryLabel: 'Bay',
+      primaryValue: `${this.bayIdx + 1}/${CRASH_BAY_SPECS.length}`,
       secondaryLabel: 'Targets',
-      secondaryValue: `${this.targetsHit}/${this.totalTargets}`,
+      secondaryValue: `${this.targetsHit}/${reqTargets} (Need ${reqTargets})`,
       tertiaryLabel: 'Tools Left',
       tertiaryValue: `${this.toolBudget}`,
-      statusBanner: this.launched ? `Combo x${this.combo.toFixed(1)}` : 'Click Floor to Place Tools',
+      statusBanner: this.launched ? `Combo x${this.combo.toFixed(1)}` : this.statusNote,
       summaryMetrics: [
-        { label: 'Crash Score', value: `${Math.round(this.score)}` },
+        { label: 'Total Score', value: `${displayScore}` },
+        { label: 'Bay Cleared', value: `${this.bayIdx + 1}/${CRASH_BAY_SPECS.length}` },
         { label: 'Targets Hit', value: `${this.targetsHit}/${this.totalTargets}` },
-        { label: 'Best Score', value: `${Math.round(Math.max(this.best, this.score))}` },
       ],
       tools: [
-        { id: 'spring', label: 'Spring Pad', keyHint: '1', badgeText: 'Bounce', roleHint: 'High Vertical Boost', active: this.selectedTool === 'spring' },
+        { id: 'spring', label: 'Spring Pad', keyHint: '1', badgeText: 'Bounce', roleHint: 'Vault Shields', active: this.selectedTool === 'spring' },
         { id: 'bomb', label: 'Blast Charge', keyHint: '2', badgeText: 'Blast', roleHint: 'Radial Shockwave', active: this.selectedTool === 'bomb' },
         { id: 'fan', label: 'Aero Fan', keyHint: '3', badgeText: 'Lift', roleHint: 'Sustained Tailwind', active: this.selectedTool === 'fan' },
-        { id: 'bumper', label: 'Pin Bumper', keyHint: '4', badgeText: 'Ricochet', roleHint: 'Horizontal Deflect', active: this.selectedTool === 'bumper' },
+        { id: 'bumper', label: 'Pin Bumper', keyHint: '4', badgeText: 'Ricochet', roleHint: 'Bank Around Shield', active: this.selectedTool === 'bumper' },
       ],
       actions: [
         { id: 'quick-place', label: 'Auto Place', primary: false, disabled: this.launched || this.toolBudget <= 0 },

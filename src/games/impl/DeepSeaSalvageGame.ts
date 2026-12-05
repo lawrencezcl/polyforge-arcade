@@ -25,6 +25,23 @@ interface SeaMine {
   phase: number;
 }
 
+interface HunterAngler {
+  mesh: THREE.Group;
+  x: number;
+  y: number;
+  z: number;
+  baseX: number;
+  baseZ: number;
+  phase: number;
+  aggro: boolean;
+}
+
+const TRENCH_STAGES = [
+  { name: 'Reef Shelf', quota: 500, stageFactor: 1.0 },
+  { name: 'Midnight Abyss', quota: 1200, stageFactor: 1.25 },
+  { name: 'Hadal Trench', quota: 2100, stageFactor: 1.5 },
+];
+
 export class DeepSeaSalvageGame implements IGameModule {
   public readonly id = 'deep-sea-salvage' as const;
   private ctx!: GameContext;
@@ -37,6 +54,7 @@ export class DeepSeaSalvageGame implements IGameModule {
 
   private relics: SalvageRelic[] = [];
   private mines: SeaMine[] = [];
+  private anglers: HunterAngler[] = [];
 
   private subPos = new THREE.Vector3(0, -1, 0);
   private subVel = new THREE.Vector3(0, 0, 0);
@@ -47,6 +65,7 @@ export class DeepSeaSalvageGame implements IGameModule {
   private cargo = 0;
   private bankScore = 0;
   private best = 0;
+  private depthStage = 1;
   private sonarPulseTimer = 0;
   private finished = false;
 
@@ -65,7 +84,6 @@ export class DeepSeaSalvageGame implements IGameModule {
       shadowBounds: 25,
     });
 
-    // Surface water plane
     const surface = new THREE.Mesh(
       new THREE.PlaneGeometry(120, 120),
       new THREE.MeshStandardMaterial({
@@ -81,7 +99,6 @@ export class DeepSeaSalvageGame implements IGameModule {
     surface.position.y = 0.5;
     this.root.add(surface);
 
-    // Seafloor trench
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(100, 100, 18, 18),
       new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.9, metalness: 0.05, flatShading: true }),
@@ -97,7 +114,6 @@ export class DeepSeaSalvageGame implements IGameModule {
     floor.position.y = -24;
     this.root.add(floor);
 
-    // Mother ship extraction buoy at surface (0, 0.6, 0)
     this.motherShip = new THREE.Group();
     const hull = new THREE.Mesh(
       new THREE.BoxGeometry(4.2, 1.2, 6.2),
@@ -112,11 +128,9 @@ export class DeepSeaSalvageGame implements IGameModule {
     this.motherShip.position.set(0, 0.4, 0);
     this.root.add(this.motherShip);
 
-    // Submarine
     this.sub = buildSubmarine(0xf59e0b);
     this.root.add(this.sub);
 
-    // Sonar ping ring
     this.sonarRing = new THREE.Mesh(
       new THREE.TorusGeometry(1, 0.05, 8, 32),
       new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x38bdf8, emissiveIntensity: 1.6, transparent: true, opacity: 0.8 }),
@@ -140,8 +154,13 @@ export class DeepSeaSalvageGame implements IGameModule {
       this.root.remove(m.mesh);
       disposeObject3D(m.mesh);
     }
+    for (const ang of this.anglers) {
+      this.root.remove(ang.mesh);
+      disposeObject3D(ang.mesh);
+    }
     this.relics = [];
     this.mines = [];
+    this.anglers = [];
 
     this.subPos.set(0, -2, 0);
     this.subVel.set(0, 0, 0);
@@ -150,16 +169,16 @@ export class DeepSeaSalvageGame implements IGameModule {
     this.battery = 100;
     this.cargo = 0;
     this.bankScore = 0;
+    this.depthStage = 1;
     this.sonarPulseTimer = 0;
     this.finished = false;
 
-    // Spawn 14 treasure relics across trench depths
     const chestGeo = new THREE.OctahedronGeometry(0.65, 0);
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * Math.PI * 2 + Math.random() * 0.4;
-      const r = 6 + (i % 4) * 5;
-      const depth = -5 - (i % 5) * 3.6;
-      const value = Math.round(120 + Math.abs(depth) * 15);
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2 + 0.15;
+      const r = 6 + (i % 4) * 5.2;
+      const depth = -5.5 - (i % 5) * 3.8;
+      const value = Math.round(130 + Math.abs(depth) * 16);
       const mesh = new THREE.Mesh(
         chestGeo.clone(),
         new THREE.MeshStandardMaterial({
@@ -175,8 +194,7 @@ export class DeepSeaSalvageGame implements IGameModule {
       this.relics.push({ mesh, x: mesh.position.x, y: depth, z: mesh.position.z, value, collected: false });
     }
 
-    // Spawn 8 glowing jellyfish/mine hazards
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 10; i++) {
       const g = new THREE.Group();
       const core = new THREE.Mesh(
         new THREE.SphereGeometry(0.65, 12, 10),
@@ -188,12 +206,35 @@ export class DeepSeaSalvageGame implements IGameModule {
       );
       ring.rotation.x = Math.PI / 2;
       g.add(core, ring);
-      const a = (i / 8) * Math.PI * 2;
-      const r = 9 + (i % 2) * 6;
-      const y = -7 - (i % 4) * 3.5;
+      const a = (i / 10) * Math.PI * 2;
+      const r = 8.5 + (i % 2) * 6.5;
+      const y = -6.5 - (i % 4) * 3.8;
       g.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
       this.root.add(g);
       this.mines.push({ mesh: g, x: g.position.x, y, z: g.position.z, phase: i * 0.9 });
+    }
+
+    // 3 Hunter Angler predators in deeper trench
+    for (let i = 0; i < 3; i++) {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(
+        new THREE.ConeGeometry(0.75, 1.7, 8),
+        new THREE.MeshStandardMaterial({ color: 0xbe123c, emissive: 0x881337, emissiveIntensity: 0.8, roughness: 0.35 }),
+      );
+      body.rotation.x = Math.PI / 2;
+      const lure = new THREE.Mesh(
+        new THREE.SphereGeometry(0.24, 8, 8),
+        new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x22d3ee, emissiveIntensity: 1.5 }),
+      );
+      lure.position.set(0, 0.45, -1.0);
+      g.add(body, lure);
+      const a = (i / 3) * Math.PI * 2;
+      const x = Math.cos(a) * 14;
+      const z = Math.sin(a) * 14;
+      const y = -11 - i * 3.2;
+      g.position.set(x, y, z);
+      this.root.add(g);
+      this.anglers.push({ mesh: g, x, y, z, baseX: x, baseZ: z, phase: i * 2.1, aggro: false });
     }
   }
 
@@ -233,7 +274,6 @@ export class DeepSeaSalvageGame implements IGameModule {
 
     if (phase !== 'playing' || this.finished) return;
 
-    // 3D submarine controls
     const turn = (this.ctx.input.isDown('KeyA') || this.ctx.input.isDown('ArrowLeft') ? 1 : 0) -
       (this.ctx.input.isDown('KeyD') || this.ctx.input.isDown('ArrowRight') ? 1 : 0);
     const thrust = (this.ctx.input.isDown('KeyW') || this.ctx.input.isDown('ArrowUp') ? 1 : 0) -
@@ -248,6 +288,11 @@ export class DeepSeaSalvageGame implements IGameModule {
     this.subVel.z += fz * thrust * 18 * dt;
     this.subVel.y += vertical * 15 * dt;
 
+    // Cross-current push at Stage 2+ in deep water
+    if (this.depthStage >= 2 && this.subPos.y < -10) {
+      this.subVel.x += Math.sin(elapsed * 0.9) * (1.8 * this.depthStage) * dt;
+    }
+
     this.subVel.multiplyScalar(Math.pow(0.2, dt));
     this.subPos.addScaledVector(this.subVel, dt);
     this.subPos.x = THREE.MathUtils.clamp(this.subPos.x, -30, 30);
@@ -257,7 +302,6 @@ export class DeepSeaSalvageGame implements IGameModule {
     this.sub.position.copy(this.subPos);
     this.sub.rotation.y = this.subYaw;
 
-    // Survival tick
     const atSurface = this.subPos.y > -2.0 && Math.hypot(this.subPos.x, this.subPos.z) < 6;
     if (atSurface && this.cargo > 0) {
       this.bankScore += this.cargo;
@@ -268,13 +312,17 @@ export class DeepSeaSalvageGame implements IGameModule {
         this.best = Math.round(this.bankScore);
         this.ctx.onScoreUpdate?.(this.best);
       }
-      if (this.relics.every((r) => r.collected)) {
+      if (this.depthStage < 3 && this.bankScore >= TRENCH_STAGES[this.depthStage - 1].quota) {
+        this.depthStage++;
+      }
+      if (this.bankScore >= TRENCH_STAGES[2].quota || this.relics.every((r) => r.collected)) {
         this.finished = true;
         this.ctx.onFinishRun(Math.round(this.bankScore), true, this.getHudSnapshot());
         return;
       }
     }
 
+    const stageSpec = TRENCH_STAGES[this.depthStage - 1];
     const surv = stepSubmarineSurvival(
       this.oxygen,
       this.battery,
@@ -282,6 +330,7 @@ export class DeepSeaSalvageGame implements IGameModule {
       this.sonarPulseTimer > 0,
       atSurface,
       dt,
+      stageSpec.stageFactor,
     );
     this.oxygen = surv.oxygen;
     this.battery = surv.battery;
@@ -302,7 +351,6 @@ export class DeepSeaSalvageGame implements IGameModule {
       if (this.sonarPulseTimer <= 0) this.sonarRing.visible = false;
     }
 
-    // Relics pickup
     for (const r of this.relics) {
       if (r.collected) continue;
       r.mesh.rotation.y += dt * 1.6;
@@ -315,18 +363,49 @@ export class DeepSeaSalvageGame implements IGameModule {
       }
     }
 
-    // Mine hazards
     for (const m of this.mines) {
       m.mesh.position.y = m.y + Math.sin(elapsed * 2 + m.phase) * 0.6;
       if (this.subPos.distanceTo(m.mesh.position) < 1.85) {
-        this.oxygen = Math.max(0, this.oxygen - 14);
+        this.oxygen = Math.max(0, this.oxygen - 16);
         this.subVel.subVectors(this.subPos, m.mesh.position).normalize().multiplyScalar(11);
         this.ctx.audio.hit();
         this.particles.burst(this.subPos.x, this.subPos.y, this.subPos.z, 14, 0xf43f5e, 7, 1);
       }
     }
 
-    // Chase camera
+    // Hunter Angler patrol & sonar-triggered pursuit
+    for (const ang of this.anglers) {
+      const distSub = this.subPos.distanceTo(ang.mesh.position);
+      const detectRange = this.sonarPulseTimer > 0 ? 18 : 9.5;
+      ang.aggro = distSub < detectRange && this.subPos.y < -3.5;
+      if (ang.aggro) {
+        const dx = this.subPos.x - ang.x;
+        const dy = this.subPos.y - ang.y;
+        const dz = this.subPos.z - ang.z;
+        const d = Math.hypot(dx, dy, dz) || 1;
+        const spd = 4.2 + this.depthStage * 0.7;
+        ang.x += (dx / d) * spd * dt;
+        ang.y += (dy / d) * spd * dt;
+        ang.z += (dz / d) * spd * dt;
+        ang.mesh.lookAt(this.subPos);
+      } else {
+        const tx = ang.baseX + Math.cos(elapsed * 0.7 + ang.phase) * 5;
+        const tz = ang.baseZ + Math.sin(elapsed * 0.7 + ang.phase) * 5;
+        ang.x = THREE.MathUtils.damp(ang.x, tx, 2, dt);
+        ang.z = THREE.MathUtils.damp(ang.z, tz, 2, dt);
+        ang.mesh.rotation.y = elapsed * 0.7 + ang.phase;
+      }
+      ang.mesh.position.set(ang.x, ang.y, ang.z);
+      if (distSub < 1.9) {
+        this.oxygen = Math.max(0, this.oxygen - 22);
+        this.cargo = Math.max(0, this.cargo - 80);
+        this.subVel.subVectors(this.subPos, ang.mesh.position).normalize().multiplyScalar(13);
+        ang.x -= 3;
+        this.ctx.audio.hit();
+        this.particles.burst(this.subPos.x, this.subPos.y, this.subPos.z, 16, 0xbe123c, 8, 1);
+      }
+    }
+
     const camDist = 9.5;
     this.ctx.camera.position.x = THREE.MathUtils.damp(this.ctx.camera.position.x, this.subPos.x - fx * camDist, 6, dt);
     this.ctx.camera.position.y = THREE.MathUtils.damp(this.ctx.camera.position.y, this.subPos.y + 3.2, 6, dt);
@@ -336,22 +415,23 @@ export class DeepSeaSalvageGame implements IGameModule {
 
   public getHudSnapshot(): HudSnapshot {
     const collectedCount = this.relics.filter((r) => r.collected).length;
+    const spec = TRENCH_STAGES[this.depthStage - 1];
     return {
       score: Math.round(this.bankScore),
       best: Math.round(this.best),
-      primaryLabel: 'Banked',
-      primaryValue: `${Math.round(this.bankScore)}`,
+      primaryLabel: `Stage ${this.depthStage}/3`,
+      primaryValue: `${Math.round(this.bankScore)} / ${spec.quota}`,
       secondaryLabel: 'Cargo',
       secondaryValue: `${Math.round(this.cargo)} (${collectedCount}/${this.relics.length})`,
       tertiaryLabel: 'Depth',
       tertiaryValue: `${Math.round(Math.abs(this.subPos.y))}m`,
       healthPct: Math.round(this.oxygen),
       energyPct: Math.round(this.battery),
-      statusBanner: this.cargo > 0 ? 'Return to Green Surface Buoy to Bank Cargo' : 'Dive & Collect Relics',
+      statusBanner: this.cargo > 0 ? `Return Cargo to Surface Buoy · ${spec.name}` : `${spec.name} · Evade Hunter Anglers!`,
       summaryMetrics: [
         { label: 'Salvage Banked', value: `${Math.round(this.bankScore)}` },
+        { label: 'Depth Tier', value: `${spec.name} (${this.depthStage}/3)` },
         { label: 'Relics Found', value: `${collectedCount}/${this.relics.length}` },
-        { label: 'Best Score', value: `${Math.round(Math.max(this.best, this.bankScore))}` },
       ],
       actions: [
         { id: 'sonar', label: 'Sonar Ping', keyHint: 'Space', primary: true, disabled: this.battery < 10 },

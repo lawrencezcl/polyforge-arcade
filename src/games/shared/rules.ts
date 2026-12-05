@@ -6,7 +6,7 @@ export function clampDt(rawDt: number): number {
 }
 
 // ============================================================================
-// #01 Crash Lab: Deterministic Scoring & Replay Event Builder
+// #01 Crash Lab: Deterministic Scoring, Stage Specs & Replay Event Builder
 // ============================================================================
 
 export type CrashReplayEvent =
@@ -14,6 +14,25 @@ export type CrashReplayEvent =
   | { t: number; type: 'impulse'; entityId: string; impulse: number }
   | { t: number; type: 'collision'; targetId: string; impulse: number }
   | { t: number; type: 'score'; delta: number };
+
+export interface CrashBaySpec {
+  bay: number;
+  name: string;
+  budget: number;
+  rows: number;
+  cols: number;
+  baseX: number;
+  shieldWall: boolean;
+  movingBlocker: boolean;
+  requiredRatio: number;
+}
+
+export const CRASH_BAY_SPECS: CrashBaySpec[] = [
+  { bay: 1, name: 'Bay 1 · Calibration Stack', budget: 4, rows: 3, cols: 3, baseX: 5.5, shieldWall: false, movingBlocker: false, requiredRatio: 0.6 },
+  { bay: 2, name: 'Bay 2 · Blast Bunker', budget: 4, rows: 4, cols: 3, baseX: 6.5, shieldWall: true, movingBlocker: false, requiredRatio: 0.7 },
+  { bay: 3, name: 'Bay 3 · Sweeper Fortress', budget: 3, rows: 4, cols: 3, baseX: 7.5, shieldWall: true, movingBlocker: true, requiredRatio: 0.75 },
+  { bay: 4, name: 'Bay 4 · Citadel Core', budget: 3, rows: 4, cols: 4, baseX: 8.2, shieldWall: true, movingBlocker: true, requiredRatio: 0.8 },
+];
 
 export function computeCrashImpactScore(impulse: number, comboMultiplier: number, isTargetRing: boolean): number {
   if (impulse < 1.5) return 0;
@@ -73,33 +92,33 @@ export function mulberry32(seed: number): () => number {
 }
 
 export function generateRunnerSegment(index: number, seed = 20261205): RunnerSegment {
-  if (index <= 2) {
-    // Grace runway: coins in center, zero obstacles in opening seconds
+  if (index <= 1) {
+    // Brief opening runway: coins in center, zero obstacles in first 2 seconds
     return { index, lanes: ['none', 'coin', 'none'] };
   }
   const rng = mulberry32(seed + index * 7919);
   const lanes: [LaneObstacle, LaneObstacle, LaneObstacle] = ['none', 'none', 'none'];
-  const difficulty = Math.min(1, index / 45);
-  const blockCount = rng() < 0.35 + difficulty * 0.35 ? 2 : 1;
+  const difficulty = Math.min(1, index / 32);
+  const blockCount = rng() < 0.45 + difficulty * 0.48 ? 2 : 1;
 
   // Pick a guaranteed safe open lane
   const safeLane = Math.floor(rng() * 3);
   let placed = 0;
   for (let l = 0; l < 3; l++) {
     if (l === safeLane) continue;
-    if (placed < blockCount && rng() < 0.72) {
-      lanes[l] = rng() < 0.34 ? 'overhead' : 'barrier';
+    if (placed < blockCount && rng() < 0.86) {
+      lanes[l] = rng() < 0.42 ? 'overhead' : 'barrier';
       placed++;
     }
   }
 
-  // Place coin or powerup in the safe lane or remaining free lane
+  // Place coin or powerup in the safe lane
   const roll = rng();
-  if (roll < 0.06) {
+  if (roll < 0.05) {
     lanes[safeLane] = 'shield';
-  } else if (roll < 0.11) {
+  } else if (roll < 0.09) {
     lanes[safeLane] = 'magnet';
-  } else if (roll < 0.78) {
+  } else if (roll < 0.72) {
     lanes[safeLane] = 'coin';
   }
 
@@ -107,16 +126,20 @@ export function generateRunnerSegment(index: number, seed = 20261205): RunnerSeg
 }
 
 // ============================================================================
-// #04 Tiny Arena: Shrinking Safe Zone & Survival Scoring
+// #04 Tiny Arena: Shrinking Safe Zone & Round Scaling
 // ============================================================================
 
-export function computeArenaZoneRadius(elapsedSec: number, initialRadius = 22, minRadius = 5.5): number {
-  const shrinkRate = 0.24;
+export function computeArenaZoneRadius(
+  elapsedSec: number,
+  initialRadius = 22,
+  minRadius = 4.5,
+  shrinkRate = 0.28,
+): number {
   return Math.max(minRadius, initialRadius - elapsedSec * shrinkRate);
 }
 
 // ============================================================================
-// #05 Portal Puzzler: Discrete Grid Logic, Portals, Gravity & Undoable State
+// #05 Portal Puzzler: Discrete Grid Logic, Portals & 5 Curated Chambers
 // ============================================================================
 
 export type TileKind = 'floor' | 'wall' | 'goal' | 'portalA' | 'portalB' | 'hazard';
@@ -184,6 +207,38 @@ export const PORTAL_LEVELS: PortalLevel[] = [
       ['floor', 'floor', 'floor', 'wall', 'floor', 'floor'],
     ],
   },
+  {
+    id: 4,
+    name: 'Paradox Engine',
+    size: 7,
+    start: { x: 0, z: 6 },
+    parMoves: 13,
+    grid: [
+      ['portalB', 'floor', 'hazard', 'floor', 'floor', 'wall', 'goal'],
+      ['floor', 'wall', 'wall', 'floor', 'hazard', 'wall', 'floor'],
+      ['floor', 'floor', 'floor', 'floor', 'floor', 'floor', 'floor'],
+      ['hazard', 'wall', 'wall', 'wall', 'wall', 'hazard', 'floor'],
+      ['floor', 'floor', 'portalA', 'wall', 'floor', 'floor', 'floor'],
+      ['floor', 'wall', 'hazard', 'wall', 'floor', 'wall', 'hazard'],
+      ['floor', 'wall', 'floor', 'floor', 'floor', 'wall', 'floor'],
+    ],
+  },
+  {
+    id: 5,
+    name: 'Singularity Core',
+    size: 7,
+    start: { x: 3, z: 6 },
+    parMoves: 10,
+    grid: [
+      ['goal', 'floor', 'wall', 'portalB', 'floor', 'floor', 'hazard'],
+      ['wall', 'floor', 'wall', 'floor', 'wall', 'floor', 'floor'],
+      ['floor', 'floor', 'floor', 'floor', 'wall', 'hazard', 'floor'],
+      ['floor', 'hazard', 'wall', 'floor', 'floor', 'floor', 'floor'],
+      ['floor', 'wall', 'floor', 'hazard', 'wall', 'wall', 'floor'],
+      ['floor', 'floor', 'floor', 'wall', 'portalA', 'floor', 'floor'],
+      ['hazard', 'wall', 'floor', 'floor', 'floor', 'wall', 'floor'],
+    ],
+  },
 ];
 
 export function createPortalState(level: PortalLevel): PortalState {
@@ -246,7 +301,7 @@ export function undoPortalMove(state: PortalState): PortalState {
 }
 
 // ============================================================================
-// #06 Island Forge: Production & Building Cost Rules
+// #06 Island Forge: Production, Storm Upkeep & Building Cost Rules
 // ============================================================================
 
 export type BuildingKind = 'mill' | 'quarry' | 'spire' | 'garden';
@@ -301,6 +356,7 @@ export function stepSubmarineSurvival(
   sonarActive: boolean,
   atSurface: boolean,
   dt: number,
+  stageFactor = 1,
 ): { oxygen: number; battery: number; drowned: boolean } {
   if (atSurface) {
     return {
@@ -309,9 +365,9 @@ export function stepSubmarineSurvival(
       drowned: false,
     };
   }
-  const depthFactor = 1 + Math.max(0, depth) * 0.035;
-  const nextOxygen = Math.max(0, oxygen - 2.6 * depthFactor * dt);
-  const nextBattery = Math.max(0, battery - (sonarActive ? 8 : 1.4) * dt);
+  const depthFactor = (1 + Math.max(0, depth) * 0.042) * stageFactor;
+  const nextOxygen = Math.max(0, oxygen - 2.9 * depthFactor * dt);
+  const nextBattery = Math.max(0, battery - (sonarActive ? 9 : 1.7) * dt);
   return {
     oxygen: nextOxygen,
     battery: nextBattery,
@@ -335,7 +391,7 @@ export const TOWER_SPECS: Record<
 };
 
 export function computeWaveEnemyCount(wave: number): number {
-  return 5 + wave * 3;
+  return 6 + wave * 3;
 }
 
 // ============================================================================
@@ -433,4 +489,3 @@ export function markDailyCompleted(dateKey: string): void {
   data.dailyCompletedDate = dateKey;
   writeArcadeSave(data);
 }
-

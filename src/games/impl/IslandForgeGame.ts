@@ -32,11 +32,14 @@ export class IslandForgeGame implements IGameModule {
   private wood = 25;
   private stone = 15;
   private crystals = 0;
+  private stability = 100;
+  private stormTimer = 14;
   private score = 0;
   private best = 0;
   private islandTier = 1;
   private orbitAngle = 0.6;
   private harvestCooldown = 0;
+  private finished = false;
 
   public mount(ctx: GameContext): void {
     this.ctx = ctx;
@@ -53,7 +56,6 @@ export class IslandForgeGame implements IGameModule {
       shadowBounds: 20,
     });
 
-    // Sculpted sky island top deck + tapered rock underside
     const grassTop = new THREE.Mesh(
       new THREE.CylinderGeometry(11.5, 11, 1.4, 12),
       new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.8, metalness: 0.05, flatShading: true }),
@@ -70,7 +72,6 @@ export class IslandForgeGame implements IGameModule {
     rockUnderside.position.y = -6.1;
     this.islandGroup.add(rockUnderside);
 
-    // Decorative ambient clouds below
     const cloudMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.95, metalness: 0 });
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2;
@@ -80,7 +81,6 @@ export class IslandForgeGame implements IGameModule {
       this.root.add(cloud);
     }
 
-    // Starter trees around perimeter
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2 + 0.3;
       const tree = buildLowPolyTree(0.85 + (i % 2) * 0.2, 0x16a34a);
@@ -88,7 +88,6 @@ export class IslandForgeGame implements IGameModule {
       this.islandGroup.add(tree);
     }
 
-    // 9 buildable grid plots
     const padGeo = new THREE.BoxGeometry(3.0, 0.16, 3.0);
     let idx = 0;
     for (let gz = -1; gz <= 1; gz++) {
@@ -180,18 +179,20 @@ export class IslandForgeGame implements IGameModule {
       p.building = null;
       p.buildingGroup = null;
     }
-    this.wood = 25;
-    this.stone = 15;
+    this.wood = 24;
+    this.stone = 12;
     this.crystals = 0;
+    this.stability = 100;
+    this.stormTimer = 14;
     this.score = 0;
     this.islandTier = 1;
+    this.finished = false;
     this.selectedKind = 'mill';
-    // Starter mill in center
     this.placeBuilding(this.plots[4], 'mill', true);
   }
 
   private placeBuilding(plot: IslandPlot, kind: BuildingKind, free = false): boolean {
-    if (plot.building) return false;
+    if (plot.building || this.finished) return false;
     if (!free && !canAffordBuilding({ wood: this.wood, stone: this.stone }, kind)) return false;
 
     const spec = BUILDING_SPECS[kind];
@@ -232,11 +233,13 @@ export class IslandForgeGame implements IGameModule {
   }
 
   public handleAction(actionId: string): void {
+    if (this.finished) return;
     if (actionId === 'harvest') {
       if (this.harvestCooldown > 0) return;
       this.harvestCooldown = 0.6;
       this.wood += 8;
       this.stone += 5;
+      this.stability = Math.min(100, this.stability + 4);
       this.score += 20;
       this.ctx.audio.pickup();
       this.particles.burst(0, 1.5, 0, 10, 0xfbbf24, 5, 0.9);
@@ -244,12 +247,21 @@ export class IslandForgeGame implements IGameModule {
       const empty = this.plots.find((p) => !p.building);
       if (empty) this.placeBuilding(empty, this.selectedKind);
     } else if (actionId === 'upgrade') {
-      if (this.crystals >= 25 * this.islandTier) {
-        this.crystals -= 25 * this.islandTier;
+      const cost = 25 * this.islandTier;
+      if (this.crystals >= cost) {
+        this.crystals -= cost;
         this.islandTier++;
+        this.stability = Math.min(100, this.stability + 30);
         this.score += 500;
         this.ctx.audio.victory();
         this.particles.burst(0, 2.5, 0, 24, 0x38bdf8, 8, 1.2);
+        if (this.islandTier >= 4) {
+          this.finished = true;
+          this.score += Math.round(this.stability * 5);
+          this.best = Math.max(this.best, Math.round(this.score));
+          this.ctx.onScoreUpdate?.(this.best);
+          this.ctx.onFinishRun(Math.round(this.score), true, this.getHudSnapshot());
+        }
       }
     }
   }
@@ -273,7 +285,6 @@ export class IslandForgeGame implements IGameModule {
   public update(dt: number, elapsed: number, phase: GamePhase): void {
     this.particles.update(dt);
 
-    // Animate spires & floating bob
     this.islandGroup.position.y = Math.sin(elapsed * 1.1) * 0.18;
     for (const p of this.plots) {
       if (!p.buildingGroup) continue;
@@ -290,22 +301,43 @@ export class IslandForgeGame implements IGameModule {
       return;
     }
 
-    if (phase !== 'playing') return;
+    if (phase !== 'playing' || this.finished) return;
 
     this.harvestCooldown = Math.max(0, this.harvestCooldown - dt);
 
     if (this.ctx.input.isDown('KeyQ') || this.ctx.input.isDown('ArrowLeft')) this.orbitAngle -= dt * 1.4;
     if (this.ctx.input.isDown('KeyR') || this.ctx.input.isDown('ArrowRight')) this.orbitAngle += dt * 1.4;
 
-    // Resource production
+    let spireDefense = 0;
+    let gardenCount = 0;
     for (const p of this.plots) {
       if (!p.building) continue;
       const spec = BUILDING_SPECS[p.building];
-      const mult = 1 + (this.islandTier - 1) * 0.35;
+      const mult = 1 + (this.islandTier - 1) * 0.3;
       this.wood += spec.woodRate * mult * dt;
       this.stone += spec.stoneRate * mult * dt;
       this.crystals += spec.crystalRate * mult * dt;
       this.score += (spec.woodRate + spec.stoneRate + spec.crystalRate * 2) * dt;
+      if (p.building === 'spire') spireDefense += 1;
+      if (p.building === 'garden') gardenCount += 1;
+    }
+
+    // Periodic Sky Storm gusts & passive stability recovery from Gardens/Spires
+    this.stability = Math.min(100, this.stability + gardenCount * 0.9 * dt);
+    this.stormTimer -= dt;
+    if (this.stormTimer <= 0) {
+      this.stormTimer = Math.max(9, 15 - this.islandTier * 1.5);
+      const rawDamage = 18 + this.islandTier * 6;
+      const mitigated = Math.max(4, rawDamage - spireDefense * 5 - gardenCount * 3);
+      this.stability = Math.max(0, this.stability - mitigated);
+      this.wood = Math.max(0, this.wood - this.islandTier * 4);
+      this.ctx.audio.hit();
+      this.particles.burst(0, 3.2, 0, 20, 0x38bdf8, 8, 1.1);
+      if (this.stability <= 0) {
+        this.finished = true;
+        this.ctx.onFinishRun(Math.round(this.score), false, this.getHudSnapshot());
+        return;
+      }
     }
 
     if (this.score > this.best) {
@@ -327,25 +359,26 @@ export class IslandForgeGame implements IGameModule {
       primaryLabel: 'Wood / Stone',
       primaryValue: `${Math.floor(this.wood)} / ${Math.floor(this.stone)}`,
       secondaryLabel: 'Crystals',
-      secondaryValue: `${Math.floor(this.crystals)}`,
-      tertiaryLabel: 'Tier',
-      tertiaryValue: `Lv.${this.islandTier} (${builtCount}/9)`,
-      statusBanner: 'Click Empty Plot to Construct',
+      secondaryValue: `${Math.floor(this.crystals)} / ${upgradeCost}`,
+      tertiaryLabel: `Tier ${this.islandTier}/4`,
+      tertiaryValue: `Storm ${Math.ceil(this.stormTimer)}s`,
+      healthPct: Math.round(this.stability),
+      statusBanner: this.stormTimer < 3.5 ? 'SKY STORM INCOMING! Build Spires/Gardens' : `Ascend to Tier 4 (${builtCount}/9 Built)`,
       summaryMetrics: [
         { label: 'Island Score', value: `${Math.round(this.score)}` },
-        { label: 'Buildings', value: `${builtCount}/9` },
-        { label: 'Island Tier', value: `Lv.${this.islandTier}` },
+        { label: 'Citadel Tier', value: `Lv.${this.islandTier}/4` },
+        { label: 'Stability', value: `${Math.round(this.stability)}%` },
       ],
       tools: [
         { id: 'mill', label: 'Lumber Mill', keyHint: '1', badgeText: '10W', roleHint: '+3 Wood/s', active: this.selectedKind === 'mill' },
         { id: 'quarry', label: 'Sky Quarry', keyHint: '2', badgeText: '15W 5S', roleHint: '+2.5 Stone/s', active: this.selectedKind === 'quarry' },
-        { id: 'spire', label: 'Wind Spire', keyHint: '3', badgeText: '20W 15S', roleHint: '+2 Crystal/s', active: this.selectedKind === 'spire' },
-        { id: 'garden', label: 'Sky Garden', keyHint: '4', badgeText: '12W 10S', roleHint: 'Balanced Boost', active: this.selectedKind === 'garden' },
+        { id: 'spire', label: 'Wind Spire', keyHint: '3', badgeText: '20W 15S', roleHint: 'Crystals + Storm Ward', active: this.selectedKind === 'spire' },
+        { id: 'garden', label: 'Sky Garden', keyHint: '4', badgeText: '12W 10S', roleHint: 'Regen + Balance', active: this.selectedKind === 'garden' },
       ],
       actions: [
         { id: 'harvest', label: 'Harvest', keyHint: 'Space' },
         { id: 'build-next', label: 'Build Plot', primary: true, disabled: !canAffordBuilding({ wood: this.wood, stone: this.stone }, this.selectedKind) },
-        { id: 'upgrade', label: `Upgrade (${upgradeCost}C)`, disabled: this.crystals < upgradeCost },
+        { id: 'upgrade', label: `Ascend (${upgradeCost}C)`, disabled: this.crystals < upgradeCost },
       ],
     };
   }

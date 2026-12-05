@@ -14,8 +14,19 @@ interface TrafficCar {
   mesh: THREE.Group;
   t: number;
   laneOffset: number;
+  baseLane: number;
   speed: number;
+  weaveFreq: number;
 }
+
+interface TrackPad {
+  mesh: THREE.Mesh;
+  t: number;
+  laneOffset: number;
+  kind: 'boost' | 'oil';
+}
+
+const HEAT_QUOTAS = [900, 2100, 3600];
 
 const _pt = new THREE.Vector3();
 const _tan = new THREE.Vector3();
@@ -37,6 +48,7 @@ export class NeonDriftGame implements IGameModule {
   private ghostCar!: THREE.Group;
 
   private traffic: TrafficCar[] = [];
+  private pads: TrackPad[] = [];
   private currentGhost: Array<{ t: number; offset: number; yaw: number }> = [];
   private bestGhost: Array<{ t: number; offset: number; yaw: number }> = [];
 
@@ -49,8 +61,11 @@ export class NeonDriftGame implements IGameModule {
   private combo = 1;
   private score = 0;
   private best = 0;
-  private timeRemaining = 60;
+  private timeRemaining = 55;
   private laps = 0;
+  private heat = 1;
+  private spinTimer = 0;
+  private boostTimer = 0;
   private ghostRecordTimer = 0;
   private finished = false;
 
@@ -69,7 +84,6 @@ export class NeonDriftGame implements IGameModule {
       shadowBounds: 45,
     });
 
-    // Ground plane
     const ground = new THREE.Mesh(
       new THREE.PlaneGeometry(280, 280),
       new THREE.MeshStandardMaterial({ color: 0x090d18, roughness: 0.9, metalness: 0.1 }),
@@ -79,7 +93,6 @@ export class NeonDriftGame implements IGameModule {
     ground.receiveShadow = true;
     this.root.add(ground);
 
-    // Closed racing circuit curve
     this.curve = new THREE.CatmullRomCurve3(
       [
         new THREE.Vector3(0, 0, 55),
@@ -97,7 +110,6 @@ export class NeonDriftGame implements IGameModule {
     );
     this.trackLength = this.curve.getLength();
 
-    // Build road ribbon + neon borders
     const segments = 160;
     const roadHalfW = 5.5;
     const roadPositions: number[] = [];
@@ -148,7 +160,6 @@ export class NeonDriftGame implements IGameModule {
     roadMesh.receiveShadow = true;
     this.root.add(roadMesh);
 
-    // Instanced neon trackside pylons + city blocks
     const pylonGeo = new THREE.BoxGeometry(0.35, 2.4, 0.35);
     const pylonMat = new THREE.MeshStandardMaterial({
       color: 0x06b6d4,
@@ -172,7 +183,6 @@ export class NeonDriftGame implements IGameModule {
     pylons.computeBoundingSphere();
     this.root.add(pylons);
 
-    // City monoliths around perimeter
     const bldgGeo = new THREE.BoxGeometry(6, 1, 6);
     const bldgMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5, metalness: 0.5 });
     const bldgs = new THREE.InstancedMesh(bldgGeo, bldgMat, 36);
@@ -188,7 +198,37 @@ export class NeonDriftGame implements IGameModule {
     bldgs.computeBoundingSphere();
     this.root.add(bldgs);
 
-    // Player Car & Ghost Car
+    // Oil slicks & turbo boost pads along the circuit
+    const padSpecs: Array<{ t: number; offset: number; kind: 'boost' | 'oil' }> = [
+      { t: 0.08, offset: -2.2, kind: 'boost' },
+      { t: 0.19, offset: 1.8, kind: 'oil' },
+      { t: 0.31, offset: 2.3, kind: 'boost' },
+      { t: 0.44, offset: -1.6, kind: 'oil' },
+      { t: 0.56, offset: 0, kind: 'boost' },
+      { t: 0.69, offset: 2.2, kind: 'oil' },
+      { t: 0.81, offset: -2.4, kind: 'boost' },
+      { t: 0.91, offset: -1.2, kind: 'oil' },
+    ];
+    for (const ps of padSpecs) {
+      this.curve.getPointAt(ps.t, _pt);
+      this.curve.getTangentAt(ps.t, _tan).normalize();
+      _side.crossVectors(_tan, _up).normalize();
+      const mesh = new THREE.Mesh(
+        ps.kind === 'boost' ? new THREE.BoxGeometry(2.2, 0.06, 3.6) : new THREE.CylinderGeometry(1.55, 1.55, 0.05, 16),
+        new THREE.MeshStandardMaterial({
+          color: ps.kind === 'boost' ? 0x22d3ee : 0x4c1d95,
+          emissive: ps.kind === 'boost' ? 0x06b6d4 : 0x7e22ce,
+          emissiveIntensity: ps.kind === 'boost' ? 1.1 : 0.45,
+          roughness: ps.kind === 'boost' ? 0.25 : 0.08,
+          metalness: ps.kind === 'boost' ? 0.3 : 0.75,
+        }),
+      );
+      mesh.position.set(_pt.x + _side.x * ps.offset, 0.05, _pt.z + _side.z * ps.offset);
+      mesh.rotation.y = Math.atan2(_tan.x, _tan.z);
+      this.root.add(mesh);
+      this.pads.push({ mesh, t: ps.t, laneOffset: ps.offset, kind: ps.kind });
+    }
+
     this.car = buildDriftCar(0x06b6d4);
     this.root.add(this.car);
     this.carShadow = createContactShadowMesh(1.8, 0.5);
@@ -206,15 +246,17 @@ export class NeonDriftGame implements IGameModule {
     this.ghostCar.visible = false;
     this.root.add(this.ghostCar);
 
-    // Traffic obstacle cars
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 7; i++) {
       const mesh = buildDriftCar(0xf43f5e);
       this.root.add(mesh);
+      const baseLane = (i % 2 === 0 ? -1 : 1) * (1.8 + (i % 3) * 0.7);
       this.traffic.push({
         mesh,
-        t: (0.18 + i * 0.17) % 1,
-        laneOffset: (i % 2 === 0 ? -1 : 1) * 2.4,
-        speed: 13 + (i % 3) * 2,
+        t: (0.14 + i * 0.13) % 1,
+        laneOffset: baseLane,
+        baseLane,
+        speed: 14 + (i % 3) * 2.5,
+        weaveFreq: 0.6 + (i % 3) * 0.35,
       });
     }
 
@@ -228,13 +270,16 @@ export class NeonDriftGame implements IGameModule {
     this.trackT = 0;
     this.laneOffset = 0;
     this.lateralVel = 0;
-    this.speed = 16;
+    this.speed = 18;
     this.headingSlip = 0;
     this.nitro = 60;
     this.combo = 1;
     this.score = 0;
-    this.timeRemaining = 60;
+    this.timeRemaining = 55;
     this.laps = 0;
+    this.heat = 1;
+    this.spinTimer = 0;
+    this.boostTimer = 0;
     this.ghostRecordTimer = 0;
     this.currentGhost = [];
     this.finished = false;
@@ -248,7 +293,7 @@ export class NeonDriftGame implements IGameModule {
     _side.crossVectors(_tan, _up).normalize();
     this.car.position.set(_pt.x + _side.x * this.laneOffset, 0, _pt.z + _side.z * this.laneOffset);
     const baseYaw = Math.atan2(-_tan.x, -_tan.z);
-    this.car.rotation.y = baseYaw + this.headingSlip;
+    this.car.rotation.y = baseYaw + this.headingSlip + (this.spinTimer > 0 ? this.spinTimer * 12 : 0);
     this.carShadow.position.set(this.car.position.x, 0.025, this.car.position.z);
   }
 
@@ -289,9 +334,12 @@ export class NeonDriftGame implements IGameModule {
         this.best = this.score;
         this.ctx.onScoreUpdate?.(this.best);
       }
-      this.ctx.onFinishRun(Math.round(this.score), this.laps >= 1 || this.score >= 1500, this.getHudSnapshot());
+      this.ctx.onFinishRun(Math.round(this.score), this.heat >= 3 && this.score >= HEAT_QUOTAS[2], this.getHudSnapshot());
       return;
     }
+
+    this.spinTimer = Math.max(0, this.spinTimer - dt);
+    this.boostTimer = Math.max(0, this.boostTimer - dt);
 
     const steerLeft = this.ctx.input.isDown('KeyA') || this.ctx.input.isDown('ArrowLeft');
     const steerRight = this.ctx.input.isDown('KeyD') || this.ctx.input.isDown('ArrowRight');
@@ -299,29 +347,28 @@ export class NeonDriftGame implements IGameModule {
     const brake = this.ctx.input.isDown('KeyS') || this.ctx.input.isDown('ArrowDown');
     const driftHeld = this.ctx.input.isDown('Space') || this.ctx.input.isDown('ShiftLeft');
 
-    const steerDir = (steerRight ? 1 : 0) - (steerLeft ? 1 : 0);
+    const steerDir = this.spinTimer > 0 ? 0 : (steerRight ? 1 : 0) - (steerLeft ? 1 : 0);
 
-    // Arcade vehicle dynamics
-    const usingNitro = driftHeld && steerDir === 0 && this.nitro > 5;
-    const maxSpeed = usingNitro ? 42 : throttle ? 34 : 24;
-    const accel = usingNitro ? 26 : throttle ? 16 : brake ? -24 : 5;
+    const heatSpeedBonus = (this.heat - 1) * 4;
+    const usingNitro = (driftHeld && steerDir === 0 && this.nitro > 5) || this.boostTimer > 0;
+    const maxSpeed = (usingNitro ? 46 : throttle ? 36 : 25) + heatSpeedBonus;
+    const accel = this.spinTimer > 0 ? -18 : usingNitro ? 30 : throttle ? 17 : brake ? -24 : 5;
     this.speed = THREE.MathUtils.clamp(this.speed + accel * dt, 10, maxSpeed);
-    if (usingNitro) {
+    if (driftHeld && steerDir === 0 && this.nitro > 5) {
       this.nitro = Math.max(0, this.nitro - 25 * dt);
     }
 
     const drifting = (driftHeld && steerDir !== 0) || Math.abs(this.headingSlip) > 0.25;
-    const targetSlip = steerDir * (drifting ? -0.58 : -0.22);
+    const targetSlip = steerDir * (drifting ? -0.6 : -0.22);
     this.headingSlip = THREE.MathUtils.damp(this.headingSlip, targetSlip, drifting ? 7 : 10, dt);
 
-    const targetLatVel = steerDir * (drifting ? 11.5 : 8.5);
+    const targetLatVel = steerDir * (drifting ? 12.2 : 8.8);
     this.lateralVel = THREE.MathUtils.damp(this.lateralVel, targetLatVel, 9, dt);
     this.laneOffset += this.lateralVel * dt;
 
-    // Wall guardrails
     if (Math.abs(this.laneOffset) > 4.6) {
       this.laneOffset = THREE.MathUtils.clamp(this.laneOffset, -4.6, 4.6);
-      this.speed = Math.max(11, this.speed * 0.94);
+      this.speed = Math.max(10, this.speed * 0.92);
       this.combo = 1;
     }
 
@@ -329,22 +376,36 @@ export class NeonDriftGame implements IGameModule {
     this.trackT = (this.trackT + (this.speed * dt) / this.trackLength) % 1;
     if (this.trackT < prevT) {
       this.laps++;
-      this.score += 500;
-      this.timeRemaining = Math.min(90, this.timeRemaining + 12);
+      this.score += 450;
+      this.timeRemaining = Math.min(85, this.timeRemaining + 10);
       this.ctx.audio.pickup();
     }
 
-    // Drift scoring
     const driftRes = stepDriftScoring({
       speed: this.speed,
       slipAngleRad: this.headingSlip,
-      drifting: Math.abs(this.headingSlip) > 0.16 && steerDir !== 0,
+      drifting: Math.abs(this.headingSlip) > 0.16 && steerDir !== 0 && this.spinTimer <= 0,
       combo: this.combo,
       dt,
     });
-    this.score += driftRes.pointsDelta + this.speed * dt * 0.5;
+    this.score += driftRes.pointsDelta + this.speed * dt * 0.55;
     this.combo = driftRes.nextCombo;
     this.nitro = Math.min(100, this.nitro + driftRes.nitroGain);
+
+    // Check Heat championship advancement
+    if (this.heat < 3 && this.score >= HEAT_QUOTAS[this.heat - 1]) {
+      this.heat++;
+      this.timeRemaining = Math.min(85, this.timeRemaining + 18);
+      this.ctx.audio.victory();
+      this.particles.burst(this.car.position.x, 1.2, this.car.position.z, 18, 0x22d3ee, 8, 1.2);
+    } else if (this.heat === 3 && this.score >= HEAT_QUOTAS[2] && !this.finished) {
+      this.finished = true;
+      this.best = Math.max(this.best, Math.round(this.score));
+      this.ctx.onScoreUpdate?.(this.best);
+      this.ctx.audio.victory();
+      this.ctx.onFinishRun(Math.round(this.score), true, this.getHudSnapshot());
+      return;
+    }
 
     if (driftRes.pointsDelta > 0 && Math.random() < 0.4) {
       this.particles.burst(this.car.position.x, 0.2, this.car.position.z, 2, 0x06b6d4, 3.5, 0.75, 4);
@@ -352,9 +413,39 @@ export class NeonDriftGame implements IGameModule {
 
     this.positionCarOnTrack();
 
-    // Update traffic & collision
-    for (const tr of this.traffic) {
-      tr.t = (tr.t + (tr.speed * dt) / this.trackLength) % 1;
+    // Oil & boost pads
+    for (const pad of this.pads) {
+      if (this.car.position.distanceTo(pad.mesh.position) < 2.2) {
+        if (pad.kind === 'boost' && this.boostTimer <= 0.1) {
+          this.boostTimer = 1.4;
+          this.nitro = Math.min(100, this.nitro + 25);
+          this.score += 75;
+          this.ctx.audio.jump();
+          this.particles.burst(this.car.position.x, 0.4, this.car.position.z, 10, 0x22d3ee, 6, 0.9);
+        } else if (pad.kind === 'oil' && this.spinTimer <= 0.1) {
+          this.spinTimer = 0.75;
+          this.combo = 1;
+          this.speed = Math.max(10, this.speed * 0.7);
+          this.ctx.audio.hit();
+          this.particles.burst(this.car.position.x, 0.4, this.car.position.z, 10, 0xa855f7, 6, 0.9);
+        }
+      }
+    }
+
+    // Rival traffic scaling with Heat
+    const activeTrafficCount = Math.min(this.traffic.length, 4 + this.heat);
+    for (let i = 0; i < this.traffic.length; i++) {
+      const tr = this.traffic[i];
+      if (i >= activeTrafficCount) {
+        tr.mesh.visible = false;
+        continue;
+      }
+      tr.mesh.visible = true;
+      const heatTrafficFactor = 1 + (this.heat - 1) * 0.22;
+      tr.t = (tr.t + (tr.speed * heatTrafficFactor * dt) / this.trackLength) % 1;
+      if (this.heat >= 2) {
+        tr.laneOffset = tr.baseLane + Math.sin(elapsed * tr.weaveFreq + i) * 1.4;
+      }
       this.curve.getPointAt(tr.t, _pt);
       this.curve.getTangentAt(tr.t, _tan).normalize();
       _side.crossVectors(_tan, _up).normalize();
@@ -363,25 +454,23 @@ export class NeonDriftGame implements IGameModule {
 
       const dist = tr.mesh.position.distanceTo(this.car.position);
       if (dist < 2.2) {
-        this.speed = Math.max(10, this.speed * 0.65);
+        this.speed = Math.max(10, this.speed * 0.62);
         this.combo = 1;
-        this.laneOffset += this.laneOffset > tr.laneOffset ? 1.5 : -1.5;
+        this.laneOffset += this.laneOffset > tr.laneOffset ? 1.6 : -1.6;
         this.ctx.audio.hit();
         this.particles.burst(this.car.position.x, 0.7, this.car.position.z, 10, 0xf43f5e, 7, 1);
       } else if (dist < 3.6) {
-        // Near-miss bonus!
-        this.score += 35 * dt;
+        this.score += 45 * dt;
       }
     }
 
-    // Ghost record & playback
     this.ghostRecordTimer += dt;
     if (this.ghostRecordTimer >= 0.15) {
       this.ghostRecordTimer = 0;
       this.currentGhost.push({ t: this.trackT, offset: this.laneOffset, yaw: this.car.rotation.y });
     }
     if (this.bestGhost.length > 5) {
-      const idx = Math.floor(((60 - this.timeRemaining) / 0.15)) % this.bestGhost.length;
+      const idx = Math.floor((elapsed / 0.15)) % this.bestGhost.length;
       const g = this.bestGhost[idx];
       this.curve.getPointAt(g.t % 1, _pt);
       this.curve.getTangentAt(g.t % 1, _tan).normalize();
@@ -390,7 +479,6 @@ export class NeonDriftGame implements IGameModule {
       this.ghostCar.rotation.y = g.yaw;
     }
 
-    // Smooth chase camera + speed FOV kick
     this.curve.getPointAt(this.trackT % 1, _pt);
     this.curve.getTangentAt(this.trackT % 1, _tan).normalize();
     _camGoal.copy(this.car.position).addScaledVector(_tan, -8.5);
@@ -405,20 +493,21 @@ export class NeonDriftGame implements IGameModule {
 
   public getHudSnapshot(): HudSnapshot {
     const kmh = Math.round(this.speed * 5.2);
+    const goal = HEAT_QUOTAS[this.heat - 1];
     return {
       score: Math.round(this.score),
       best: Math.round(this.best),
-      primaryLabel: 'Drift Score',
-      primaryValue: `${Math.round(this.score)}`,
+      primaryLabel: `Heat ${this.heat}/3`,
+      primaryValue: `${Math.round(this.score)} / ${goal}`,
       secondaryLabel: 'Speed',
       secondaryValue: `${kmh} km/h`,
       tertiaryLabel: 'Time',
       tertiaryValue: `${Math.ceil(this.timeRemaining)}s`,
       energyPct: Math.round(this.nitro),
-      statusBanner: this.combo > 1.2 ? `Drift x${this.combo.toFixed(1)} · Lap ${this.laps + 1}` : `Lap ${this.laps + 1}`,
+      statusBanner: this.spinTimer > 0 ? 'OIL SLICK SPINOUT!' : this.boostTimer > 0 ? 'TURBO BOOST!' : `Drift x${this.combo.toFixed(1)} · Lap ${this.laps + 1}`,
       summaryMetrics: [
         { label: 'Drift Score', value: `${Math.round(this.score)}` },
-        { label: 'Laps', value: `${this.laps}` },
+        { label: 'Heat Reached', value: `${this.heat}/3` },
         { label: 'Best Score', value: `${Math.round(Math.max(this.best, this.score))}` },
       ],
     };

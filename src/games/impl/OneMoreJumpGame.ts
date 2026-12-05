@@ -14,6 +14,9 @@ interface SegmentObj {
   index: number;
   zStart: number;
   group: THREE.Group;
+  drone?: THREE.Mesh;
+  droneZ?: number;
+  dronePhase?: number;
   items: Array<{
     lane: number;
     kind: LaneObstacle;
@@ -45,9 +48,10 @@ export class OneMoreJumpGame implements IGameModule {
   private grounded = true;
   private coyoteTimer = 0;
   private slideTimer = 0;
-  private speed = 15;
+  private speed = 16;
   private distance = 0;
   private coins = 0;
+  private sector = 1;
   private shieldTimer = 0;
   private magnetTimer = 0;
   private best = 0;
@@ -101,7 +105,6 @@ export class OneMoreJumpGame implements IGameModule {
     const zStart = -index * SEG_LEN;
     group.position.z = zStart;
 
-    // Track slab
     const floorTex = createGridFloorTexture('#1e293b', '#334155', '#38bdf8', this.ctx.renderer, 3);
     const slab = new THREE.Mesh(
       new THREE.BoxGeometry(LANE_WIDTH * 3 + 1.2, 0.6, SEG_LEN),
@@ -111,7 +114,6 @@ export class OneMoreJumpGame implements IGameModule {
     slab.receiveShadow = true;
     group.add(slab);
 
-    // Side rails
     const railMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.5 });
     for (const sx of [-LANE_WIDTH * 1.5 - 0.4, LANE_WIDTH * 1.5 + 0.4]) {
       const rail = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.45, SEG_LEN), railMat);
@@ -177,8 +179,23 @@ export class OneMoreJumpGame implements IGameModule {
       items.push({ lane: l, kind, mesh, collected: false });
     }
 
+    // Moving sweeper drone in Sector 2+ (index >= 18)
+    let drone: THREE.Mesh | undefined;
+    let droneZ: number | undefined;
+    let dronePhase: number | undefined;
+    if (index >= 18 && index % 4 === 0) {
+      droneZ = -SEG_LEN * 0.2;
+      dronePhase = index * 1.3;
+      drone = new THREE.Mesh(
+        new THREE.SphereGeometry(0.65, 12, 10),
+        new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0xe11d48, emissiveIntensity: 1.1, roughness: 0.25 }),
+      );
+      drone.position.set(0, 0.75, droneZ);
+      group.add(drone);
+    }
+
     this.root.add(group);
-    return { index, zStart, group, items };
+    return { index, zStart, group, items, drone, droneZ, dronePhase };
   }
 
   private resetRun(): void {
@@ -196,15 +213,18 @@ export class OneMoreJumpGame implements IGameModule {
     this.grounded = true;
     this.coyoteTimer = 0;
     this.slideTimer = 0;
-    this.speed = 15;
+    this.speed = 16;
     this.distance = 0;
     this.coins = 0;
+    this.sector = 1;
     this.shieldTimer = 0;
     this.magnetTimer = 0;
     this.finished = false;
     this.hero.position.set(0, 0, 0);
     this.hero.scale.set(1, 1, 1);
     this.shieldBubble.visible = false;
+    (this.ctx.scene.background as THREE.Color).setHex(0x0f172a);
+    (this.ctx.scene.fog as THREE.Fog).color.setHex(0x0f172a);
 
     for (let i = 0; i < 9; i++) {
       this.segments.push(this.createSegment(this.nextSegmentIndex++));
@@ -228,7 +248,7 @@ export class OneMoreJumpGame implements IGameModule {
       }
     } else if (code === 'KeyW' || code === 'ArrowUp' || code === 'Space') {
       if (this.grounded || this.coyoteTimer > 0) {
-        this.velY = 12.2;
+        this.velY = 12.6;
         this.grounded = false;
         this.coyoteTimer = 0;
         this.slideTimer = 0;
@@ -258,18 +278,29 @@ export class OneMoreJumpGame implements IGameModule {
 
     if (phase !== 'playing' || this.finished) return;
 
-    // Difficulty ramp
-    this.speed = Math.min(34, 15 + this.distance * 0.025);
+    this.speed = Math.min(38, 16 + this.distance * 0.028);
     const moveZ = this.speed * dt;
     this.distance += moveZ;
     this.hero.position.z -= moveZ;
 
-    // Lane smooth damping
+    // Sector milestone transitions (220m, 480m, 780m -> 1000m Victory!)
+    const nextSector = this.distance >= 780 ? 4 : this.distance >= 480 ? 3 : this.distance >= 220 ? 2 : 1;
+    if (nextSector !== this.sector) {
+      this.sector = nextSector;
+      const sectorHex = this.sector === 2 ? 0x1e1b4b : this.sector === 3 ? 0x311042 : 0x3b0764;
+      (this.ctx.scene.background as THREE.Color).setHex(sectorHex);
+      (this.ctx.scene.fog as THREE.Fog).color.setHex(sectorHex);
+      this.ctx.audio.pickup();
+    }
+    if (this.distance >= 1000) {
+      this.triggerFinish(true);
+      return;
+    }
+
     const targetX = (this.lane - 1) * LANE_WIDTH;
-    this.playerX = THREE.MathUtils.damp(this.playerX, targetX, 14, dt);
+    this.playerX = THREE.MathUtils.damp(this.playerX, targetX, 15, dt);
     this.hero.position.x = this.playerX;
 
-    // Jump & gravity
     if (!this.grounded) {
       this.velY -= 32 * dt;
       this.playerY += this.velY * dt;
@@ -301,7 +332,6 @@ export class OneMoreJumpGame implements IGameModule {
     if (this.magnetTimer > 0) this.magnetTimer -= dt;
     this.shieldBubble.visible = this.shieldTimer > 0;
 
-    // Recycle passed segments and spawn ahead
     while (this.segments.length > 0 && this.segments[0].zStart - SEG_LEN > this.hero.position.z + 10) {
       const old = this.segments.shift()!;
       this.root.remove(old.group);
@@ -309,15 +339,29 @@ export class OneMoreJumpGame implements IGameModule {
       this.segments.push(this.createSegment(this.nextSegmentIndex++));
     }
 
-    // Collisions
     const pz = this.hero.position.z;
     for (const seg of this.segments) {
+      if (seg.drone && seg.droneZ !== undefined) {
+        const dx = Math.sin(elapsed * 2.6 + (seg.dronePhase ?? 0)) * (LANE_WIDTH * 1.1);
+        seg.drone.position.x = dx;
+        const dwz = seg.zStart + seg.droneZ;
+        if (Math.abs(dwz - pz) < 1.0 && Math.abs(dx - this.playerX) < 1.0 && this.playerY < 1.15) {
+          if (this.shieldTimer > 0) {
+            this.shieldTimer = 0;
+            seg.drone.visible = false;
+            this.ctx.audio.hit();
+          } else {
+            this.triggerFinish(false);
+            return;
+          }
+        }
+      }
+
       for (const item of seg.items) {
         if (item.collected) continue;
         const itemWorldZ = seg.zStart + item.mesh.position.z;
         const itemWorldX = item.mesh.position.x;
 
-        // Spin pickups
         if (item.kind === 'coin' || item.kind === 'shield' || item.kind === 'magnet') {
           item.mesh.rotation.y += dt * 3;
           if (this.magnetTimer > 0 && Math.abs(itemWorldZ - pz) < 6) {
@@ -351,30 +395,19 @@ export class OneMoreJumpGame implements IGameModule {
                 this.ctx.audio.hit();
                 this.particles.burst(itemWorldX, 1, itemWorldZ, 14, 0x38bdf8, 8, 1);
               } else {
-                this.triggerDefeat();
+                this.triggerFinish(false);
                 return;
               }
             }
           } else if (item.kind === 'overhead') {
-            if (this.slideTimer <= 0 && this.playerY > 0.25) {
+            if (this.slideTimer <= 0) {
               if (this.shieldTimer > 0) {
                 this.shieldTimer = 0;
                 item.collected = true;
                 item.mesh.visible = false;
                 this.ctx.audio.hit();
               } else {
-                this.triggerDefeat();
-                return;
-              }
-            } else if (this.slideTimer <= 0 && this.playerY <= 0.25) {
-              // Overhead blocks standing runners!
-              if (this.shieldTimer > 0) {
-                this.shieldTimer = 0;
-                item.collected = true;
-                item.mesh.visible = false;
-                this.ctx.audio.hit();
-              } else {
-                this.triggerDefeat();
+                this.triggerFinish(false);
                 return;
               }
             }
@@ -383,7 +416,6 @@ export class OneMoreJumpGame implements IGameModule {
       }
     }
 
-    // Camera follow
     this.ctx.camera.position.x = THREE.MathUtils.damp(this.ctx.camera.position.x, this.playerX * 0.55, 8, dt);
     this.ctx.camera.position.y = 4.6;
     this.ctx.camera.position.z = pz + 7.2;
@@ -392,34 +424,39 @@ export class OneMoreJumpGame implements IGameModule {
     this.ctx.camera.updateProjectionMatrix();
   }
 
-  private triggerDefeat(): void {
+  private triggerFinish(won: boolean): void {
     this.finished = true;
-    const totalScore = Math.round(this.distance + this.coins * 15);
+    const totalScore = Math.round(this.distance + this.coins * 20 + (won ? 500 : 0));
     if (totalScore > this.best) {
       this.best = totalScore;
       this.ctx.onScoreUpdate?.(this.best);
     }
-    this.ctx.audio.explosion();
-    this.particles.burst(this.playerX, 1, this.hero.position.z, 20, 0xef4444, 9, 1.2);
-    this.ctx.onFinishRun(totalScore, false, this.getHudSnapshot());
+    if (won) {
+      this.ctx.audio.victory();
+      this.particles.burst(this.playerX, 1.2, this.hero.position.z, 24, 0x22c55e, 9, 1.2);
+    } else {
+      this.ctx.audio.explosion();
+      this.particles.burst(this.playerX, 1, this.hero.position.z, 20, 0xef4444, 9, 1.2);
+    }
+    this.ctx.onFinishRun(totalScore, won, this.getHudSnapshot());
   }
 
   public getHudSnapshot(): HudSnapshot {
-    const score = Math.round(this.distance + this.coins * 15);
+    const score = Math.round(this.distance + this.coins * 20);
     return {
       score,
       best: Math.round(this.best),
-      primaryLabel: 'Score',
-      primaryValue: `${score}`,
-      secondaryLabel: 'Distance',
-      secondaryValue: `${Math.round(this.distance)}m`,
+      primaryLabel: `Sector ${this.sector}/4`,
+      primaryValue: `${Math.round(this.distance)}m / 1000m`,
+      secondaryLabel: 'Speed',
+      secondaryValue: `${Math.round(this.speed)} m/s`,
       tertiaryLabel: 'Coins',
       tertiaryValue: `${this.coins}`,
-      statusBanner: this.shieldTimer > 0 ? 'Shield Active' : this.magnetTimer > 0 ? 'Magnet Active' : `${Math.round(this.speed)} m/s`,
+      statusBanner: this.shieldTimer > 0 ? 'Shield Active' : this.magnetTimer > 0 ? 'Magnet Active' : `Sector ${this.sector} · Goal 1000m`,
       summaryMetrics: [
         { label: 'Total Score', value: `${score}` },
         { label: 'Distance', value: `${Math.round(this.distance)}m` },
-        { label: 'Coins', value: `${this.coins}` },
+        { label: 'Sector', value: `${this.sector}/4` },
       ],
     };
   }

@@ -31,6 +31,20 @@ interface EggSpot {
   hatched: boolean;
 }
 
+interface ShadowWisp {
+  mesh: THREE.Mesh;
+  x: number;
+  z: number;
+  angle: number;
+  speed: number;
+}
+
+const SANCTUARY_CHAPTERS = [
+  { name: 'Sunlit Meadow', eggCount: 2, wispCount: 1, bg: 0x38bdf8 },
+  { name: 'Starlight Grove', eggCount: 3, wispCount: 2, bg: 0x312e81 },
+  { name: 'Aurora Peak', eggCount: 3, wispCount: 3, bg: 0x1e1b4b },
+];
+
 export class PetPlanetGame implements IGameModule {
   public readonly id = 'pet-planet' as const;
   private ctx!: GameContext;
@@ -45,12 +59,16 @@ export class PetPlanetGame implements IGameModule {
   private pets: PetActor[] = [];
   private eggs: EggSpot[] = [];
   private decors: THREE.Object3D[] = [];
+  private wisps: ShadowWisp[] = [];
 
   private selectedAction: 'egg' | 'treat' | 'decor' = 'treat';
-  private treats = 5;
+  private treats = 6;
   private decorCount = 0;
+  private chapter = 1;
+  private harmony = 100;
   private score = 0;
   private best = 0;
+  private finished = false;
 
   public mount(ctx: GameContext): void {
     this.ctx = ctx;
@@ -66,7 +84,6 @@ export class PetPlanetGame implements IGameModule {
       shadowBounds: 20,
     });
 
-    // Sunlit sanctuary meadow island
     const island = new THREE.Mesh(
       new THREE.CylinderGeometry(14, 12.5, 1.8, 24),
       new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.85, metalness: 0.02 }),
@@ -89,7 +106,6 @@ export class PetPlanetGame implements IGameModule {
       this.root.add(tree);
     }
 
-    // Player caretaker
     this.player = buildCrashDummy(0xfbbf24);
     this.root.add(this.player);
     this.playerShadow = createContactShadowMesh(0.75, 0.4);
@@ -115,45 +131,35 @@ export class PetPlanetGame implements IGameModule {
       z,
       yaw: 0,
       mood: 'follow',
-      happiness: 75,
+      happiness: 80,
       energy: 90,
       happyTimer: 0,
     });
   }
 
-  private resetSanctuary(): void {
-    for (const p of this.pets) {
-      this.root.remove(p.mesh, p.shadow);
-      disposeObject3D(p.mesh);
-    }
+  private setupChapter(ch: number): void {
     for (const e of this.eggs) {
       this.root.remove(e.mesh);
       e.mesh.geometry.dispose();
     }
-    for (const d of this.decors) {
-      this.root.remove(d);
-      disposeObject3D(d);
+    for (const w of this.wisps) {
+      this.root.remove(w.mesh);
+      w.mesh.geometry.dispose();
     }
-    this.pets = [];
     this.eggs = [];
-    this.decors = [];
-
-    this.playerX = 0;
-    this.playerZ = 4;
-    this.player.position.set(0, 0, 4);
-    this.treats = 6;
-    this.decorCount = 0;
-    this.score = 100;
-
-    // 1 starter companion + 3 mystery eggs
-    this.spawnPet(1.5, 1.5, 0xfbbf24, 0xf97316);
+    this.wisps = [];
+    this.chapter = ch;
+    const spec = SANCTUARY_CHAPTERS[ch - 1];
+    (this.ctx.scene.background as THREE.Color).setHex(spec.bg);
+    (this.ctx.scene.fog as THREE.Fog).color.setHex(spec.bg);
 
     const eggCoords: Array<[number, number, number]> = [
-      [-5.5, 3.5, 0x38bdf8],
-      [5.5, -2.5, 0xec4899],
-      [0, -6.5, 0xa855f7],
+      [-6.2, 3.8, 0x38bdf8],
+      [6.2, -3.2, 0xec4899],
+      [0, -7.2, 0xa855f7],
     ];
-    for (const [ex, ez, col] of eggCoords) {
+    for (let i = 0; i < spec.eggCount; i++) {
+      const [ex, ez, col] = eggCoords[i];
       const eggMesh = new THREE.Mesh(
         new THREE.SphereGeometry(0.6, 14, 12),
         new THREE.MeshStandardMaterial({ color: col, roughness: 0.25, metalness: 0.15 }),
@@ -164,6 +170,44 @@ export class PetPlanetGame implements IGameModule {
       this.root.add(eggMesh);
       this.eggs.push({ mesh: eggMesh, x: ex, z: ez, progress: 0, hatched: false });
     }
+
+    for (let i = 0; i < spec.wispCount; i++) {
+      const mesh = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.55, 0),
+        new THREE.MeshStandardMaterial({ color: 0x7e22ce, emissive: 0xa855f7, emissiveIntensity: 1.4 }),
+      );
+      const a = (i / spec.wispCount) * Math.PI * 2;
+      const x = Math.cos(a) * 8;
+      const z = Math.sin(a) * 8;
+      mesh.position.set(x, 1.1, z);
+      this.root.add(mesh);
+      this.wisps.push({ mesh, x, z, angle: a, speed: 2.8 + ch * 0.5 });
+    }
+  }
+
+  private resetSanctuary(): void {
+    for (const p of this.pets) {
+      this.root.remove(p.mesh, p.shadow);
+      disposeObject3D(p.mesh);
+    }
+    for (const d of this.decors) {
+      this.root.remove(d);
+      disposeObject3D(d);
+    }
+    this.pets = [];
+    this.decors = [];
+
+    this.playerX = 0;
+    this.playerZ = 4;
+    this.player.position.set(0, 0, 4);
+    this.treats = 6;
+    this.decorCount = 0;
+    this.harmony = 100;
+    this.score = 100;
+    this.finished = false;
+
+    this.spawnPet(1.5, 1.5, 0xfbbf24, 0xf97316);
+    this.setupChapter(1);
   }
 
   public start(): void {
@@ -185,14 +229,11 @@ export class PetPlanetGame implements IGameModule {
   }
 
   public handleAction(actionId: string): void {
+    if (this.finished) return;
     if (actionId === 'interact') {
-      if (this.selectedAction === 'treat') {
-        this.petAndFeedNearest();
-      } else if (this.selectedAction === 'egg') {
-        this.hatchNearestEgg();
-      } else {
-        this.placeDecor();
-      }
+      if (this.selectedAction === 'treat') this.petAndFeedNearest();
+      else if (this.selectedAction === 'egg') this.hatchNearestEgg();
+      else this.placeDecor();
     } else if (actionId === 'pet-all') {
       this.petAndFeedNearest();
     } else if (actionId === 'hatch') {
@@ -203,12 +244,23 @@ export class PetPlanetGame implements IGameModule {
   }
 
   private petAndFeedNearest(): void {
+    // Repel any Shadow Wisps near the caretaker
+    for (const w of this.wisps) {
+      if (Math.hypot(w.x - this.playerX, w.z - this.playerZ) < 5.5) {
+        w.angle += Math.PI;
+        w.x = Math.cos(w.angle) * 10;
+        w.z = Math.sin(w.angle) * 10;
+        this.score += 65;
+        this.particles.burst(w.x, 1, w.z, 10, 0xfde047, 6, 0.9);
+      }
+    }
     const nearest = this.pets[0];
     if (!nearest) return;
     nearest.happiness = Math.min(100, nearest.happiness + 20);
     nearest.energy = Math.min(100, nearest.energy + 15);
     nearest.happyTimer = 2.0;
     nearest.mood = computeNextPetMood(nearest.happiness, nearest.energy, true);
+    this.harmony = Math.min(100, this.harmony + 12);
     this.treats = Math.max(0, this.treats - 1);
     this.score += 80;
     this.ctx.audio.pickup();
@@ -228,12 +280,26 @@ export class PetPlanetGame implements IGameModule {
     const [b, a] = palettes[this.pets.length % palettes.length];
     this.spawnPet(egg.x, egg.z, b, a);
     this.treats += 3;
-    this.score += 300;
+    this.harmony = Math.min(100, this.harmony + 18);
+    this.score += 320;
     this.ctx.audio.victory();
     this.particles.burst(egg.x, 1.1, egg.z, 20, b, 7, 1.1);
+
+    if (this.eggs.every((e) => e.hatched)) {
+      if (this.chapter < SANCTUARY_CHAPTERS.length) {
+        this.setupChapter(this.chapter + 1);
+      } else {
+        this.finished = true;
+        this.score += 500;
+        this.best = Math.max(this.best, Math.round(this.score));
+        this.ctx.onScoreUpdate?.(this.best);
+        this.ctx.onFinishRun(Math.round(this.score), true, this.getHudSnapshot());
+      }
+    }
   }
 
   private placeDecor(): void {
+    if (this.decorCount >= 6) return;
     const lantern = new THREE.Group();
     const post = new THREE.Mesh(
       new THREE.CylinderGeometry(0.1, 0.14, 1.6, 8),
@@ -250,6 +316,7 @@ export class PetPlanetGame implements IGameModule {
     this.root.add(lantern);
     this.decors.push(lantern);
     this.decorCount++;
+    this.harmony = Math.min(100, this.harmony + 10);
     this.score += 110;
     this.ctx.audio.build();
     this.particles.burst(lantern.position.x, 1.5, lantern.position.z, 10, 0xfde047, 5, 0.8);
@@ -258,11 +325,8 @@ export class PetPlanetGame implements IGameModule {
   public update(dt: number, elapsed: number, phase: GamePhase): void {
     this.particles.update(dt);
 
-    // Animate eggs & pet tails
     for (const e of this.eggs) {
-      if (!e.hatched) {
-        e.mesh.rotation.z = Math.sin(elapsed * 3.5 + e.x) * 0.12;
-      }
+      if (!e.hatched) e.mesh.rotation.z = Math.sin(elapsed * 3.5 + e.x) * 0.12;
     }
 
     if (phase === 'title') {
@@ -272,17 +336,16 @@ export class PetPlanetGame implements IGameModule {
       return;
     }
 
-    if (phase !== 'playing') return;
+    if (phase !== 'playing' || this.finished) return;
 
-    // Player exploration
     const mx = (this.ctx.input.isDown('KeyD') || this.ctx.input.isDown('ArrowRight') ? 1 : 0) -
       (this.ctx.input.isDown('KeyA') || this.ctx.input.isDown('ArrowLeft') ? 1 : 0);
     const mz = (this.ctx.input.isDown('KeyS') || this.ctx.input.isDown('ArrowDown') ? 1 : 0) -
       (this.ctx.input.isDown('KeyW') || this.ctx.input.isDown('ArrowUp') ? 1 : 0);
     const len = Math.hypot(mx, mz);
     if (len > 0) {
-      this.playerX = THREE.MathUtils.clamp(this.playerX + (mx / len) * 7.5 * dt, -11, 11);
-      this.playerZ = THREE.MathUtils.clamp(this.playerZ + (mz / len) * 7.5 * dt, -11, 11);
+      this.playerX = THREE.MathUtils.clamp(this.playerX + (mx / len) * 7.8 * dt, -11, 11);
+      this.playerZ = THREE.MathUtils.clamp(this.playerZ + (mz / len) * 7.8 * dt, -11, 11);
       this.player.rotation.y = Math.atan2(mx, mz);
       this.player.position.y = Math.abs(Math.sin(elapsed * 10)) * 0.15;
     } else {
@@ -292,18 +355,57 @@ export class PetPlanetGame implements IGameModule {
     this.player.position.z = this.playerZ;
     this.playerShadow.position.set(this.playerX, 0.02, this.playerZ);
 
-    // Proximity egg auto-warm
+    // Shadow Wisps patrol toward eggs/pets and are repelled by Lantern aura
+    for (const w of this.wisps) {
+      w.angle += dt * 0.85;
+      const targetEgg = this.eggs.find((e) => !e.hatched);
+      const tx = targetEgg ? targetEgg.x : Math.cos(w.angle) * 6;
+      const tz = targetEgg ? targetEgg.z : Math.sin(w.angle) * 6;
+      const dx = tx - w.x;
+      const dz = tz - w.z;
+      const d = Math.hypot(dx, dz) || 1;
+      w.x += (dx / d) * w.speed * dt;
+      w.z += (dz / d) * w.speed * dt;
+
+      // Lantern ward pushback
+      for (const lan of this.decors) {
+        const ldx = w.x - lan.position.x;
+        const ldz = w.z - lan.position.z;
+        const ld = Math.hypot(ldx, ldz);
+        if (ld < 3.6 && ld > 0.01) {
+          w.x += (ldx / ld) * 8 * dt;
+          w.z += (ldz / ld) * 8 * dt;
+        }
+      }
+
+      w.mesh.position.set(w.x, 1.0 + Math.sin(elapsed * 4 + w.angle) * 0.25, w.z);
+      w.mesh.rotation.y += dt * 3;
+
+      if (targetEgg && Math.hypot(w.x - targetEgg.x, w.z - targetEgg.z) < 2.2) {
+        this.harmony = Math.max(0, this.harmony - 8 * dt);
+        targetEgg.progress = Math.max(0, targetEgg.progress - 20 * dt);
+      }
+    }
+
+    if (this.harmony <= 0) {
+      this.finished = true;
+      this.ctx.audio.hit();
+      this.ctx.onFinishRun(Math.round(this.score), false, this.getHudSnapshot());
+      return;
+    }
+
+    // Proximity egg warming
     for (const egg of this.eggs) {
       if (egg.hatched) continue;
       if (Math.hypot(this.playerX - egg.x, this.playerZ - egg.z) < 2.2) {
-        egg.progress += dt * 45;
+        egg.progress += dt * 42;
         if (egg.progress >= 100) {
           this.hatchNearestEgg();
+          return;
         }
       }
     }
 
-    // Companion steering & state machine (idle / follow / happy / sleep)
     this.pets.forEach((pet, idx) => {
       if (pet.happyTimer > 0) pet.happyTimer -= dt;
       pet.mood = computeNextPetMood(pet.happiness, pet.energy, pet.happyTimer > 0);
@@ -337,33 +439,33 @@ export class PetPlanetGame implements IGameModule {
   }
 
   public getHudSnapshot(): HudSnapshot {
-    const hatched = this.pets.length;
-    const totalEggs = this.eggs.length + 1;
-    const leadMood = this.pets[0]?.mood ?? 'idle';
+    const unhatched = this.eggs.filter((e) => !e.hatched).length;
+    const spec = SANCTUARY_CHAPTERS[this.chapter - 1];
     return {
       score: Math.round(this.score),
       best: Math.round(this.best),
-      primaryLabel: 'Pets',
-      primaryValue: `${hatched}/${totalEggs}`,
-      secondaryLabel: 'Treats',
-      secondaryValue: `${this.treats}`,
-      tertiaryLabel: 'Decor',
-      tertiaryValue: `${this.decorCount}`,
-      statusBanner: `Companion Mood: ${leadMood}`,
+      primaryLabel: `Chapter ${this.chapter}/3`,
+      primaryValue: `${this.eggs.length - unhatched}/${this.eggs.length} Eggs`,
+      secondaryLabel: 'Pets',
+      secondaryValue: `${this.pets.length}`,
+      tertiaryLabel: 'Lanterns',
+      tertiaryValue: `${this.decorCount}/6`,
+      healthPct: Math.round(this.harmony),
+      statusBanner: `${spec.name} · Place Lanterns [3] or Dash Wisps [E]`,
       summaryMetrics: [
         { label: 'Sanctuary Score', value: `${Math.round(this.score)}` },
-        { label: 'Companions', value: `${hatched}/${totalEggs}` },
-        { label: 'Decorations', value: `${this.decorCount}` },
+        { label: 'Chapter', value: `${this.chapter}/3` },
+        { label: 'Companions', value: `${this.pets.length}` },
       ],
       tools: [
-        { id: 'treat', label: 'Care & Treat', keyHint: '1', badgeText: `${this.treats}`, roleHint: 'Boost Mood', active: this.selectedAction === 'treat' },
-        { id: 'egg', label: 'Hatch Egg', keyHint: '2', badgeText: `${this.eggs.filter((e) => !e.hatched).length}`, roleHint: 'New Pet', active: this.selectedAction === 'egg' },
-        { id: 'decor', label: 'Place Lantern', keyHint: '3', badgeText: 'Free', roleHint: 'Camp Decor', active: this.selectedAction === 'decor' },
+        { id: 'treat', label: 'Care & Repel', keyHint: '1', badgeText: `${this.treats}`, roleHint: 'Ward Wisps', active: this.selectedAction === 'treat' },
+        { id: 'egg', label: 'Hatch Egg', keyHint: '2', badgeText: `${unhatched}`, roleHint: 'New Pet', active: this.selectedAction === 'egg' },
+        { id: 'decor', label: 'Place Lantern', keyHint: '3', badgeText: `${6 - this.decorCount}`, roleHint: 'Aura Ward', active: this.selectedAction === 'decor' },
       ],
       actions: [
-        { id: 'pet-all', label: 'Pet Companion', keyHint: 'E', primary: true },
-        { id: 'hatch', label: 'Hatch Next Egg', disabled: this.eggs.every((e) => e.hatched) },
-        { id: 'place-decor', label: 'Place Lantern' },
+        { id: 'pet-all', label: 'Repel / Care', keyHint: 'E', primary: true },
+        { id: 'hatch', label: 'Hatch Egg', disabled: unhatched === 0 },
+        { id: 'place-decor', label: 'Place Lantern', disabled: this.decorCount >= 6 },
       ],
     };
   }

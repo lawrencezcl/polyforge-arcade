@@ -26,6 +26,8 @@ interface EnemyUnit {
   x: number;
   z: number;
   alive: boolean;
+  shielded: boolean;
+  isBoss: boolean;
 }
 
 interface Projectile {
@@ -206,7 +208,7 @@ export class TowerTacticsGame implements IGameModule {
     this.enemies = [];
     this.projectiles = [];
 
-    this.scrap = 120;
+    this.scrap = 100;
     this.coreHp = 10;
     this.wave = 1;
     this.waveActive = false;
@@ -287,30 +289,44 @@ export class TowerTacticsGame implements IGameModule {
 
   private spawnEnemy(): void {
     const g = new THREE.Group();
-    const isTank = this.spawnRemaining % 4 === 0;
-    const isSprinter = !isTank && this.spawnRemaining % 3 === 0;
-    const color = isTank ? 0xef4444 : isSprinter ? 0xa855f7 : 0xeab308;
+    const isBoss = this.wave === this.maxWaves && this.spawnRemaining === 1;
+    const isTank = !isBoss && this.spawnRemaining % 4 === 0;
+    const isShielded = !isBoss && this.wave >= 2 && this.spawnRemaining % 3 === 0;
+    const isSprinter = !isBoss && !isTank && !isShielded && this.spawnRemaining % 2 === 0;
+    const color = isBoss ? 0xf43f5e : isTank ? 0xef4444 : isShielded ? 0x0ea5e9 : isSprinter ? 0xa855f7 : 0xeab308;
+    const size = isBoss ? 1.45 : isTank ? 1.05 : 0.74;
     const body = new THREE.Mesh(
-      new THREE.BoxGeometry(isTank ? 1.05 : 0.72, isTank ? 1.05 : 0.72, isTank ? 1.05 : 0.72),
+      new THREE.BoxGeometry(size, size, size),
       new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0.25 }),
     );
-    body.position.y = isTank ? 0.52 : 0.36;
+    body.position.y = size * 0.5;
     body.castShadow = true;
     g.add(body);
+    if (isShielded || isBoss) {
+      const aura = new THREE.Mesh(
+        new THREE.TorusGeometry(size * 0.72, 0.07, 6, 18),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8 }),
+      );
+      aura.rotation.x = Math.PI / 2;
+      aura.position.y = size * 0.55;
+      g.add(aura);
+    }
     g.position.set(WAYPOINTS[0][0], 0.1, WAYPOINTS[0][1]);
     this.board.add(g);
 
-    const hp = (isTank ? 120 : isSprinter ? 45 : 65) + this.wave * 18;
+    const hp = (isBoss ? 480 : isTank ? 130 : isShielded ? 95 : isSprinter ? 52 : 70) + this.wave * 22;
     this.enemies.push({
       mesh: g,
       hp,
       maxHp: hp,
-      speed: isTank ? 2.1 : isSprinter ? 4.4 : 3.1,
+      speed: isBoss ? 1.85 : isTank ? 2.2 : isSprinter ? 4.6 : 3.2,
       slowTimer: 0,
       wpIdx: 1,
       x: WAYPOINTS[0][0],
       z: WAYPOINTS[0][1],
       alive: true,
+      shielded: isShielded || isBoss,
+      isBoss,
     });
   }
 
@@ -358,7 +374,7 @@ export class TowerTacticsGame implements IGameModule {
           if (e.wpIdx >= WAYPOINTS.length) {
             e.alive = false;
             e.mesh.visible = false;
-            this.coreHp = Math.max(0, this.coreHp - 1);
+            this.coreHp = Math.max(0, this.coreHp - (e.isBoss ? 4 : 1));
             this.ctx.audio.hit();
           }
         } else {
@@ -459,15 +475,16 @@ export class TowerTacticsGame implements IGameModule {
   }
 
   private damageEnemy(e: EnemyUnit, dmg: number, slow: boolean): void {
-    e.hp -= dmg;
-    if (slow) e.slowTimer = 2.5;
+    const effectiveDmg = e.shielded && !slow && e.slowTimer <= 0 ? dmg * 0.65 : dmg;
+    e.hp -= effectiveDmg;
+    if (slow) e.slowTimer = 2.8;
     if (e.hp <= 0 && e.alive) {
       e.alive = false;
       e.mesh.visible = false;
-      this.scrap += 14;
-      this.score += 35;
+      this.scrap += e.isBoss ? 80 : 12;
+      this.score += e.isBoss ? 350 : 40;
       this.ctx.audio.hit();
-      this.particles.burst(e.x, 0.6, e.z, 8, 0xf97316, 5, 0.8);
+      this.particles.burst(e.x, 0.6, e.z, e.isBoss ? 22 : 8, 0xf97316, 6, 0.9);
     }
   }
 
