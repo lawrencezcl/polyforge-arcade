@@ -108,4 +108,37 @@ export class SoundFX {
     this.playTone(360, 300, 0.15, 'sawtooth', 0.1, 0);
     this.playTone(280, 180, 0.25, 'sawtooth', 0.11, 0.14);
   }
+
+  public playClick(): void {
+    this.click();
+  }
+
+  public playJump(): void {
+    this.jump();
+  }
+
+  public playPickup(): void {
+    this.pickup();
+  }
+
+  public playHurt(): void {
+    this.hit();
+  }
+
+  public playCrash(intensity = 1): void {
+    const clamped = Math.max(0.25, Math.min(1.4, intensity));
+    this.playTone(150, 42, 0.22 * clamped, 'sawtooth', 0.13 * clamped);
+  }
+
+  public playWin(): void {
+    this.victory();
+  }
+
+  public playDash(): void {
+    this.playTone(260, 620, 0.12, 'triangle', 0.1);
+  }
+
+  public playShoot(): void {
+    this.playTone(540, 210, 0.09, 'square', 0.08);
+  }
 }

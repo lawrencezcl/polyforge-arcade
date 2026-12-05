@@ -352,7 +352,7 @@ export function computeNextPetMood(happiness: number, energy: number, interacted
 }
 
 // ============================================================================
-// Persistent Local Best Score Store (Versioned Schema)
+// Persistent Local Best Score, Favorites & Recent Store (Versioned Schema)
 // ============================================================================
 
 const STORAGE_KEY = 'polyforge_arcade_save_v1';
@@ -360,22 +360,47 @@ const STORAGE_KEY = 'polyforge_arcade_save_v1';
 export interface ArcadeSaveData {
   schemaVersion: number;
   bestScores: Partial<Record<GameId, number>>;
+  favorites: GameId[];
+  recentGames: GameId[];
+  dailyCompletedDate?: string;
 }
+
+const DEFAULT_SAVE: ArcadeSaveData = {
+  schemaVersion: 2,
+  bestScores: {},
+  favorites: [],
+  recentGames: [],
+};
 
 export function loadArcadeSave(): ArcadeSaveData {
   if (typeof window === 'undefined') {
-    return { schemaVersion: 1, bestScores: {} };
+    return { ...DEFAULT_SAVE, bestScores: {}, favorites: [], recentGames: [] };
   }
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { schemaVersion: 1, bestScores: {} };
-    const parsed = JSON.parse(raw) as ArcadeSaveData;
-    if (!parsed || typeof parsed.bestScores !== 'object') {
-      return { schemaVersion: 1, bestScores: {} };
+    if (!raw) return { ...DEFAULT_SAVE, bestScores: {}, favorites: [], recentGames: [] };
+    const parsed = JSON.parse(raw) as Partial<ArcadeSaveData>;
+    if (!parsed || typeof parsed !== 'object') {
+      return { ...DEFAULT_SAVE, bestScores: {}, favorites: [], recentGames: [] };
     }
-    return { schemaVersion: 1, bestScores: parsed.bestScores };
+    return {
+      schemaVersion: 2,
+      bestScores: parsed.bestScores && typeof parsed.bestScores === 'object' ? parsed.bestScores : {},
+      favorites: Array.isArray(parsed.favorites) ? parsed.favorites : [],
+      recentGames: Array.isArray(parsed.recentGames) ? parsed.recentGames : [],
+      dailyCompletedDate: typeof parsed.dailyCompletedDate === 'string' ? parsed.dailyCompletedDate : undefined,
+    };
   } catch {
-    return { schemaVersion: 1, bestScores: {} };
+    return { ...DEFAULT_SAVE, bestScores: {}, favorites: [], recentGames: [] };
+  }
+}
+
+function writeArcadeSave(data: ArcadeSaveData): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  } catch {
+    // ignore storage quota errors
   }
 }
 
@@ -384,12 +409,28 @@ export function saveBestScore(gameId: GameId, score: number): number {
   const prev = data.bestScores[gameId] ?? 0;
   const next = Math.max(prev, Math.round(score));
   data.bestScores[gameId] = next;
-  if (typeof window !== 'undefined') {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-    } catch {
-      // ignore quota errors
-    }
-  }
+  writeArcadeSave(data);
   return next;
 }
+
+export function toggleFavoriteGame(gameId: GameId): GameId[] {
+  const data = loadArcadeSave();
+  const exists = data.favorites.includes(gameId);
+  data.favorites = exists ? data.favorites.filter((id) => id !== gameId) : [gameId, ...data.favorites];
+  writeArcadeSave(data);
+  return data.favorites;
+}
+
+export function recordRecentGame(gameId: GameId, maxEntries = 10): GameId[] {
+  const data = loadArcadeSave();
+  data.recentGames = [gameId, ...data.recentGames.filter((id) => id !== gameId)].slice(0, maxEntries);
+  writeArcadeSave(data);
+  return data.recentGames;
+}
+
+export function markDailyCompleted(dateKey: string): void {
+  const data = loadArcadeSave();
+  data.dailyCompletedDate = dateKey;
+  writeArcadeSave(data);
+}
+

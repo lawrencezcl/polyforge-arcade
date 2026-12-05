@@ -3,8 +3,15 @@ import { GameViewport, type GameViewportHandle } from './components/GameViewport
 import { TitleOverlay } from './components/TitleOverlay';
 import { GameHud } from './components/GameHud';
 import { StatusModal } from './components/StatusModal';
-import { GAME_CATALOG, getGameMeta } from './games/shared/catalog';
-import { loadArcadeSave, saveBestScore } from './games/shared/rules';
+import { GAME_CATALOG, getDailyFeaturedGame, getGameMeta } from './games/shared/catalog';
+import {
+  loadArcadeSave,
+  markDailyCompleted,
+  recordRecentGame,
+  saveBestScore,
+  toggleFavoriteGame,
+} from './games/shared/rules';
+import { getDateKey } from './games/shared/rules50';
 import type { GameId, GamePhase, HudSnapshot, QualityPreset } from './games/types';
 
 function readInitialUrlParams(): { gameId: GameId; autostart: boolean } {
@@ -21,6 +28,18 @@ function readInitialUrlParams(): { gameId: GameId; autostart: boolean } {
   };
 }
 
+function syncGameUrlParam(gameId: GameId): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const url = new URL(window.location.href);
+    url.searchParams.set('game', gameId);
+    url.searchParams.delete('autostart');
+    window.history.replaceState({}, '', url.toString());
+  } catch {
+    // ignore history errors in sandboxed iframes
+  }
+}
+
 const INITIAL_HUD: HudSnapshot = {
   score: 0,
   best: 0,
@@ -32,19 +51,27 @@ const INITIAL_HUD: HudSnapshot = {
 
 export default function App() {
   const [{ gameId: initGameId, autostart }] = useState(() => readInitialUrlParams());
+  const [initialSave] = useState(() => loadArcadeSave());
   const [activeGameId, setActiveGameId] = useState<GameId>(initGameId);
   const [phase, setPhase] = useState<GamePhase>(autostart ? 'playing' : 'title');
   const [quality, setQuality] = useState<QualityPreset>('medium');
   const [muted, setMuted] = useState(false);
   const [victory, setVictory] = useState(false);
   const [bestScores, setBestScores] = useState<Partial<Record<GameId, number>>>(
-    () => loadArcadeSave().bestScores,
+    () => initialSave.bestScores,
+  );
+  const [favorites, setFavorites] = useState<GameId[]>(() => initialSave.favorites);
+  const [recentGames, setRecentGames] = useState<GameId[]>(() => initialSave.recentGames);
+  const [dailyCompletedDate, setDailyCompletedDate] = useState<string | undefined>(
+    () => initialSave.dailyCompletedDate,
   );
   const [hud, setHud] = useState<HudSnapshot>(INITIAL_HUD);
 
   const viewportRef = useRef<GameViewportHandle>(null);
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
+  const activeGameIdRef = useRef(activeGameId);
+  activeGameIdRef.current = activeGameId;
 
   const activeGame = getGameMeta(activeGameId);
 
@@ -56,17 +83,21 @@ export default function App() {
   // Trigger start on ?autostart=1 after mount
   useEffect(() => {
     if (autostart) {
+      setRecentGames(recordRecentGame(initGameId));
       const id = window.setTimeout(() => {
         viewportRef.current?.startRun();
       }, 40);
       return () => window.clearTimeout(id);
     }
-  }, [autostart]);
+  }, [autostart, initGameId]);
 
   const handleStartGame = useCallback(() => {
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
     }
+    const id = activeGameIdRef.current;
+    setRecentGames(recordRecentGame(id));
+    syncGameUrlParam(id);
     setPhase('playing');
     document.body.dataset.state = 'playing';
     setVictory(false);
@@ -75,6 +106,25 @@ export default function App() {
 
   const handleSelectGame = useCallback((id: GameId) => {
     setActiveGameId(id);
+    syncGameUrlParam(id);
+  }, []);
+
+  const handleLaunchGame = useCallback((id: GameId) => {
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+    setActiveGameId(id);
+    activeGameIdRef.current = id;
+    setRecentGames(recordRecentGame(id));
+    syncGameUrlParam(id);
+    setPhase('playing');
+    document.body.dataset.state = 'playing';
+    setVictory(false);
+    viewportRef.current?.startRun();
+  }, []);
+
+  const handleToggleFavorite = useCallback((id: GameId) => {
+    setFavorites(toggleFavoriteGame(id));
   }, []);
 
   const handleRestart = useCallback(() => {
@@ -111,15 +161,22 @@ export default function App() {
 
   const handleFinishRun = useCallback(
     (finalScore: number, didWin: boolean, snap: HudSnapshot) => {
-      const saved = saveBestScore(activeGameId, finalScore);
-      setBestScores((prev) => ({ ...prev, [activeGameId]: saved }));
+      const gameId = activeGameIdRef.current;
+      const saved = saveBestScore(gameId, finalScore);
+      setBestScores((prev) => ({ ...prev, [gameId]: saved }));
+      const todayKey = getDateKey();
+      const dailyGame = getDailyFeaturedGame(todayKey);
+      if (didWin && (gameId === dailyGame.id || gameId === 'world-seed-challenge')) {
+        markDailyCompleted(todayKey);
+        setDailyCompletedDate(todayKey);
+      }
       setHud({ ...snap, best: saved });
       setVictory(didWin);
       setPhase('gameover');
       document.body.dataset.state = 'gameover';
       document.exitPointerLock?.();
     },
-    [activeGameId],
+    [],
   );
 
   const handleGlobalKey = useCallback(
@@ -159,9 +216,14 @@ export default function App() {
         <TitleOverlay
           activeGame={activeGame}
           bestScores={bestScores}
+          favorites={favorites}
+          recentGames={recentGames}
+          dailyCompletedDate={dailyCompletedDate}
           quality={quality}
           onSelectGame={handleSelectGame}
+          onLaunchGame={handleLaunchGame}
           onStartGame={handleStartGame}
+          onToggleFavorite={handleToggleFavorite}
           onCycleQuality={handleCycleQuality}
         />
       )}

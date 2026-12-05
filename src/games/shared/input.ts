@@ -12,6 +12,13 @@ export class InputHub {
 
   constructor() {
     this.onKeyDownBound = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+      ) {
+        return;
+      }
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
         e.preventDefault();
       }
@@ -73,6 +80,10 @@ export class InputHub {
 
   public isDown(code: string): boolean {
     return this.held.has(code) || this.virtualHeld.has(code);
+  }
+
+  public isHeld(code: string): boolean {
+    return this.isDown(code);
   }
 
   public consumePress(code: string): boolean {

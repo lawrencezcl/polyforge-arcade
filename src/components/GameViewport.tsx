@@ -5,6 +5,7 @@ import { createGameModule } from '../games/registry';
 import { SoundFX } from '../games/shared/audio';
 import { InputHub } from '../games/shared/input';
 import { clampDt } from '../games/shared/rules';
+import { getDailySeed } from '../games/shared/rules50';
 import {
   applyStudioEnvironment,
   createConfiguredRenderer,
@@ -49,7 +50,9 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
 
     const phaseRef = useRef(phase);
     phaseRef.current = phase;
-    const gameIdRef = useRef(activeGameId);
+    const gameIdRef = useRef<GameId>(activeGameId);
+    const qualityRef = useRef<QualityPreset>(quality);
+    qualityRef.current = quality;
     const bestScoreRef = useRef(bestScore);
     bestScoreRef.current = bestScore;
 
@@ -64,6 +67,11 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
     const audioRef = useRef<SoundFX>(new SoundFX());
     const inputRef = useRef<InputHub>(new InputHub());
     const moduleRef = useRef<IGameModule | null>(null);
+    const switchSeqRef = useRef(0);
+    const loadingModuleRef = useRef(false);
+    const pendingStartRef = useRef(false);
+    const disposedRef = useRef(false);
+
     const engineRef = useRef<{
       scene: THREE.Scene;
       camera: THREE.PerspectiveCamera;
@@ -72,9 +80,13 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
       envTex: THREE.Texture;
     } | null>(null);
 
-    const switchModule = (id: GameId) => {
+    const switchModule = async (id: GameId) => {
       const eng = engineRef.current;
-      if (!eng) return;
+      if (!eng || disposedRef.current) return;
+
+      const seq = ++switchSeqRef.current;
+      loadingModuleRef.current = true;
+      gameIdRef.current = id;
 
       if (moduleRef.current) {
         moduleRef.current.dispose();
@@ -85,42 +97,65 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
       while (eng.scene.children.length > 0) {
         eng.scene.remove(eng.scene.children[0]);
       }
+      eng.scene.fog = null;
+      eng.scene.background = new THREE.Color(0x0b0f17);
       eng.camera.fov = 55;
       eng.camera.position.set(0, 10, 16);
       eng.camera.lookAt(0, 0, 0);
       eng.camera.updateProjectionMatrix();
 
-      const mod = createGameModule(id);
-      moduleRef.current = mod;
-      gameIdRef.current = id;
+      try {
+        const mod = await createGameModule(id);
+        if (disposedRef.current || seq !== switchSeqRef.current || !engineRef.current) {
+          return;
+        }
 
-      mod.mount({
-        scene: eng.scene,
-        camera: eng.camera,
-        renderer: eng.renderer,
-        isSoftwareGl: eng.isSoftwareGl,
-        quality,
-        audio: audioRef.current,
-        input: inputRef.current,
-        bestScore: bestScoreRef.current,
-        onFinishRun: (finalScore, victory, snap) => {
-          callbacksRef.current.onFinishRun(finalScore, victory, snap);
-        },
-        onScoreUpdate: (nextBest) => {
-          callbacksRef.current.onBestScoreUpdate(id, nextBest);
-        },
-      });
+        moduleRef.current = mod;
+        loadingModuleRef.current = false;
 
-      callbacksRef.current.onHudUpdate(mod.getHudSnapshot());
+        mod.mount({
+          scene: eng.scene,
+          camera: eng.camera,
+          renderer: eng.renderer,
+          isSoftwareGl: eng.isSoftwareGl,
+          quality: qualityRef.current,
+          audio: audioRef.current,
+          input: inputRef.current,
+          bestScore: bestScoreRef.current,
+          dailySeed: getDailySeed(),
+          onFinishRun: (finalScore, victory, snap) => {
+            callbacksRef.current.onFinishRun(finalScore, victory, snap);
+          },
+          onScoreUpdate: (nextBest) => {
+            callbacksRef.current.onBestScoreUpdate(id, nextBest);
+          },
+        });
+
+        if (pendingStartRef.current || phaseRef.current === 'playing') {
+          pendingStartRef.current = false;
+          inputRef.current.clearAll();
+          mod.start();
+        }
+
+        callbacksRef.current.onHudUpdate(mod.getHudSnapshot());
+      } catch (err) {
+        if (seq === switchSeqRef.current) {
+          loadingModuleRef.current = false;
+          console.error('Failed to load game module:', id, err);
+        }
+      }
     };
 
     useImperativeHandle(ref, () => ({
       startRun: () => {
         audioRef.current.unlock();
         inputRef.current.clearAll();
-        if (moduleRef.current) {
+        if (moduleRef.current && !loadingModuleRef.current) {
+          pendingStartRef.current = false;
           moduleRef.current.start();
           callbacksRef.current.onHudUpdate(moduleRef.current.getHudSnapshot());
+        } else {
+          pendingStartRef.current = true;
         }
       },
       selectTool: (toolId: string) => {
@@ -152,6 +187,7 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
     useEffect(() => {
       const container = mountRef.current;
       if (!container) return;
+      disposedRef.current = false;
 
       const isSoftwareGl = detectSoftwareGl();
       const renderer = createConfiguredRenderer(container, isSoftwareGl, quality);
@@ -205,11 +241,10 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
       window.addEventListener('resize', handleResize);
 
       // Initial module mount
-      switchModule(activeGameId);
+      void switchModule(activeGameId);
 
       // Game loop with software WebGL afterDraw pacing
       let frameId = 0;
-      let disposed = false;
       let prevTime = performance.now();
       let hudAccum = 0;
       const startTime = prevTime;
@@ -223,7 +258,7 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
         const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
         gl.flush();
         const poll = () => {
-          if (disposed) {
+          if (disposedRef.current) {
             if (sync) gl.deleteSync(sync);
             return;
           }
@@ -239,7 +274,7 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
       };
 
       const tick = () => {
-        if (disposed) return;
+        if (disposedRef.current) return;
         const now = performance.now();
         const dt = clampDt((now - prevTime) / 1000);
         prevTime = now;
@@ -270,7 +305,7 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
       }
 
       return () => {
-        disposed = true;
+        disposedRef.current = true;
         cancelAnimationFrame(frameId);
         clearTimeout(frameId);
         resizeObs.disconnect();
@@ -292,7 +327,7 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
     // Switch active game cleanly without recreating WebGLRenderer
     useEffect(() => {
       if (engineRef.current && gameIdRef.current !== activeGameId) {
-        switchModule(activeGameId);
+        void switchModule(activeGameId);
       }
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [activeGameId]);

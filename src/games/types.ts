@@ -2,7 +2,7 @@ import type * as THREE from 'three';
 import type { SoundFX } from './shared/audio';
 import type { InputHub } from './shared/input';
 
-export type GameId =
+export type OriginalGameId =
   | 'crash-lab'
   | 'neon-drift'
   | 'one-more-jump'
@@ -14,6 +14,68 @@ export type GameId =
   | 'tower-tactics'
   | 'pet-planet';
 
+export type ExpansionGameId =
+  | 'skyhook-courier'
+  | 'magnet-mayhem'
+  | 'micro-golf-worlds'
+  | 'pinball-planet'
+  | 'hoverboard-halfpipe'
+  | 'orbit-salvagers'
+  | 'rooftop-parkour-trials'
+  | 'mech-workshop-duel'
+  | 'cannonball-architect'
+  | 'marble-factory'
+  | 'shadow-switch'
+  | 'folded-city'
+  | 'color-circuit'
+  | 'echo-maze'
+  | 'tiny-detective-3d'
+  | 'kitchen-rush-3d'
+  | 'train-dispatcher'
+  | 'airport-ground-crew'
+  | 'mall-manager-mini'
+  | 'theme-park-queue'
+  | 'creature-courier'
+  | 'dino-dig-site'
+  | 'crystal-cavern-miner'
+  | 'wildlife-photo-safari'
+  | 'robot-repair-bay'
+  | 'battle-chef-arena'
+  | 'beat-blocks-3d'
+  | 'light-painter'
+  | 'mini-golf-course-builder'
+  | 'dungeon-room-designer'
+  | 'stack-architect'
+  | 'bridge-builder-blitz'
+  | 'balance-bistro'
+  | 'snowplow-rescue'
+  | 'subway-signal-sprint'
+  | 'ant-colony-architect'
+  | 'weather-lab'
+  | 'volcano-island-evacuation'
+  | 'city-waterworks'
+  | 'power-grid-panic'
+  | 'treasure-map-cartographer'
+  | 'museum-heist-puzzle'
+  | 'time-loop-workshop'
+  | 'mirror-dimension'
+  | 'blocksmith-arena'
+  | 'potion-lab-3d'
+  | 'fossil-sorter'
+  | 'starship-crew-manager'
+  | 'robo-rescue-dispatch'
+  | 'world-seed-challenge';
+
+export type GameId = OriginalGameId | ExpansionGameId;
+
+export type GameCategory =
+  | 'physics'
+  | 'action'
+  | 'puzzle'
+  | 'builder'
+  | 'strategy'
+  | 'creative';
+
 export type GamePhase = 'title' | 'playing' | 'paused' | 'gameover';
 
 export type QualityPreset = 'low' | 'medium' | 'high';
@@ -23,9 +85,14 @@ export interface GameMeta {
   index: number;
   title: string;
   genre: string;
+  category: GameCategory;
+  difficulty: 'Easy' | 'Medium' | 'Hard';
   description: string;
   controlsHint: string;
   accentHex: string;
+  secondaryHex: string;
+  iconKind: string;
+  badge?: 'Popular' | 'Daily' | 'New' | 'Classic';
   hasBottomDock: boolean;
   hasDirectionalPad: boolean;
 }
@@ -81,6 +148,7 @@ export interface GameContext {
   audio: SoundFX;
   input: InputHub;
   bestScore: number;
+  dailySeed?: number;
   onFinishRun: (finalScore: number, victory: boolean, snapshot: HudSnapshot) => void;
   onScoreUpdate?: (bestScore: number) => void;
 }
