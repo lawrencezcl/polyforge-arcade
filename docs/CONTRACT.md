@@ -1,4 +1,4 @@
-# Polyforge Contract v1.1.0
+# Polyforge Contract v1.2.0
 
 The stable interface between games, the engine packages and the portal. The types live in
 `packages/game-sdk/src/index.ts`; this document fixes the public API of every package and the
@@ -7,6 +7,13 @@ runtime semantics those types do not express.
 **Only the lead integrator changes this document or the SDK.** Additive changes bump the minor
 version, breaking changes bump the major. Everything else in the repository is owned by exactly
 one workstream (see "Ownership").
+
+### Changes in 1.2.0 (all additive)
+
+- `NetApi.submitScore` takes an optional `scope` and `name`, and returns `SubmitScoreResult`:
+  `rank`, `of` (entries on that board), `scope` and `improved`. The runtime fills
+  `outcome.rank` as `{ position: rank, of }`.
+- Named types `LeaderboardScope`, `SubmitScoreInput`, `SubmitScoreResult`.
 
 ### Changes in 1.1.0 (all additive)
 

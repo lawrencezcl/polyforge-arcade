@@ -16,7 +16,7 @@
 import type * as THREE from 'three';
 
 /** Bump the minor for additive changes, the major for breaking ones. */
-export const CONTRACT_VERSION = '1.1.0';
+export const CONTRACT_VERSION = '1.2.0';
 
 export type GameId = string;
 export type QualityTier = 'low' | 'medium' | 'high';
@@ -534,19 +534,39 @@ export interface LeaderboardEntry {
   isSelf?: boolean;
 }
 
+/** Which board a ranking refers to. `daily` and `weekly` follow the UTC calendar. */
+export type LeaderboardScope = 'all' | 'daily' | 'weekly';
+
+export interface SubmitScoreInput {
+  gameId: string;
+  mode: string;
+  score: number;
+  /** Board the rank is computed on. Omitted: `daily` for seeded modes, otherwise `all`. */
+  scope?: LeaderboardScope;
+  seed?: number;
+  replay?: unknown;
+  /** Display name for the board. Omitted or cleaned-empty names appear as "anon". */
+  name?: string;
+}
+
+export interface SubmitScoreResult {
+  accepted: boolean;
+  /** 1-based position on the board named by `scope`; absent when rejected or ranked offline. */
+  rank?: number;
+  /** Entries on that board, so the results screen can say "#3 of 120". */
+  of?: number;
+  scope?: LeaderboardScope;
+  /** `false` when the player already held a better score today and nothing was written. */
+  improved?: boolean;
+}
+
 export interface NetApi {
   readonly online: boolean;
-  submitScore(input: {
-    gameId: string;
-    mode: string;
-    score: number;
-    seed?: number;
-    replay?: unknown;
-  }): Promise<{ accepted: boolean; rank?: number }>;
+  submitScore(input: SubmitScoreInput): Promise<SubmitScoreResult>;
   leaderboard(input: {
     gameId: string;
     mode: string;
-    scope?: 'all' | 'daily' | 'weekly';
+    scope?: LeaderboardScope;
     limit?: number;
   }): Promise<LeaderboardEntry[]>;
   dailySeed(gameId: string, dateKey?: string): Promise<number | null>;
