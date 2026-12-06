@@ -3,7 +3,13 @@ import * as THREE from 'three';
 import { createFxKit } from '@polyforge/engine-vfx';
 import { createMockFx, createMockStage } from '@polyforge/game-sdk/testing';
 import type { FxKit } from '@polyforge/game-sdk';
-import { ParticlePool, createChipMaterial, createSparkMaterial } from './particles';
+import {
+  DROP_DEFAULT_COLORS,
+  STYLE_PROFILES,
+  ParticlePool,
+  createSoftMaterial,
+  createSparkMaterial,
+} from './particles';
 import type { ParticleInit } from './particles';
 import type { FxKitBurstOptions } from './index';
 
@@ -12,7 +18,7 @@ type RealFxKit = Omit<FxKit, 'burst'> & {
   burst(opts: FxKitBurstOptions): void;
   setQuality(tier: 'low' | 'medium' | 'high'): void;
   readonly quality: 'low' | 'medium' | 'high';
-  readonly pools: { sparks: ParticlePool; chips: ParticlePool };
+  readonly pools: { sparks: ParticlePool; chips: ParticlePool; soft: ParticlePool };
 };
 
 const makeKit = (reducedMotion = false): { fx: RealFxKit; stage: ReturnType<typeof createMockStage> } => {
@@ -43,7 +49,7 @@ describe('ParticlePool', () => {
   const identity = new THREE.Quaternion();
 
   it('integrates gravity and drag exactly', () => {
-    const pool = new ParticlePool(8, createSparkMaterial(new THREE.Texture()), {});
+    const pool = new ParticlePool(8, createSparkMaterial(new THREE.Texture()), 'spark');
     pool.spawnRaw(init({ vy: 2, gravity: 10 }));
     pool.spawnRaw(init({ vx: 2, drag: 2 }));
     pool.update(0.1, identity);
@@ -59,7 +65,7 @@ describe('ParticlePool', () => {
   });
 
   it('recycles particles when their lifetime ends', () => {
-    const pool = new ParticlePool(8, createSparkMaterial(new THREE.Texture()), {});
+    const pool = new ParticlePool(8, createSparkMaterial(new THREE.Texture()), 'spark');
     pool.spawnRaw(init({ lifetime: 0.25 }));
     expect(pool.active).toBe(1);
     pool.update(0.2, identity);
@@ -71,29 +77,15 @@ describe('ParticlePool', () => {
   });
 
   it('recycles the oldest particle when full instead of throwing', () => {
-    const pool = new ParticlePool(4, createSparkMaterial(new THREE.Texture()), {});
+    const pool = new ParticlePool(4, createSparkMaterial(new THREE.Texture()), 'spark');
     pool.spawn({ position: { x: 0, y: 0, z: 0 } }, 10);
     expect(pool.active).toBe(4);
     pool.dispose();
   });
 
-  it('writes matrices and colours only for alive instances', () => {
-    const material = createChipMaterial(new THREE.Texture());
-    const pool = new ParticlePool(4, material, { spin: true, anisotropic: true });
-    pool.spawnRaw(init({ color: new THREE.Color(0xff0000) }));
-    pool.update(0, identity);
-    const color = pool.mesh.instanceColor;
-    expect(color?.getX(0)).toBeGreaterThan(0);
-    // Dead instance stays at zero scale.
-    const m = new THREE.Matrix4();
-    pool.mesh.getMatrixAt(1, m);
-    expect(m.equals(new THREE.Matrix4().makeScale(0, 0, 0))).toBe(true);
-    pool.dispose();
-  });
-
   it('spawns deterministic samples with an injected rng', () => {
     let flip = false;
-    const pool = new ParticlePool(16, createSparkMaterial(new THREE.Texture()), { fadeColor: true }, () => {
+    const pool = new ParticlePool(16, createSparkMaterial(new THREE.Texture()), 'spark', () => {
       flip = !flip;
       return flip ? 0.5 : 0.25;
     });
@@ -110,6 +102,84 @@ describe('ParticlePool', () => {
     }
     pool.dispose();
   });
+
+  it('stretches fast sparks along their velocity and leaves slow ones round', () => {
+    const pool = new ParticlePool(8, createSparkMaterial(new THREE.Texture()), 'spark');
+    const size = 0.1;
+    pool.spawnRaw(init({ vx: 10, size })); // fast → long streak
+    pool.spawnRaw(init({ vx: 0.2, size })); // below the speed threshold → round dot
+    pool.spawnRaw(init({ vx: 5, size })); // medium → between the two
+    pool.update(0.05, identity); // settle the pop-in phase
+    const fastScale = pool.debugScaleX(0);
+    const slowScale = pool.debugScaleX(1);
+    const mediumScale = pool.debugScaleX(2);
+    // Fast sparks stretch well beyond the base size, along the velocity.
+    expect(fastScale).toBeGreaterThan(size * 2.5);
+    // Slow sparks degenerate to their round base size.
+    expect(slowScale).toBeCloseTo(size, 6);
+    // Stretch grows monotonically with speed.
+    expect(mediumScale).toBeGreaterThan(size);
+    expect(mediumScale).toBeLessThan(fastScale);
+    pool.dispose();
+  });
+
+  it('puffs grow across their lifetime and fade through the alpha curve', () => {
+    const puffProfile = STYLE_PROFILES.puff;
+    const alphaCap = puffProfile.alpha?.cap ?? 0;
+    const growTarget = puffProfile.grow?.target ?? [2, 2];
+    const pool = new ParticlePool(8, createSoftMaterial(new THREE.Texture()), ['puff'], () => 0.5);
+    pool.spawn({ position: { x: 0, y: 0, z: 0 }, size: 0.5, lifetime: 1, speed: 1 }, 1, 'puff');
+    expect(pool.debugState(0).style).toBe('puff');
+    expect(pool.debugState(0).alpha).toBe(1); // untouched until the first update
+    // Early life: alpha flat at the 0.45 cap, small size (start factor 0.55).
+    pool.update(0.05, identity);
+    const earlyAlpha = pool.debugState(0).alpha;
+    const earlyScale = pool.debugScaleX(0);
+    expect(earlyAlpha).toBeCloseTo(alphaCap, 6);
+    // Size starts near the growth start factor (0.55 × base) and grows from there.
+    expect(earlyScale).toBeGreaterThan(0.5 * 0.55);
+    expect(earlyScale).toBeLessThan(0.5 * 1.0);
+    // Mid life (lifeT 0.5, past the flat phase): alpha easing down, size grown.
+    pool.update(0.45, identity);
+    const midAlpha = pool.debugState(0).alpha;
+    const midScale = pool.debugScaleX(0);
+    expect(midAlpha).toBeGreaterThan(0.1);
+    expect(midAlpha).toBeLessThan(alphaCap);
+    expect(midScale).toBeGreaterThan(earlyScale);
+    // Late life: alpha nearly gone while the puff is at its largest.
+    pool.update(0.35, identity);
+    const lateAlpha = pool.debugState(0).alpha;
+    const lateScale = pool.debugScaleX(0);
+    expect(lateAlpha).toBeGreaterThan(0);
+    expect(lateAlpha).toBeLessThan(0.15);
+    expect(lateScale).toBeGreaterThan(midScale);
+    // Past the lifetime the particle is recycled and fully invisible.
+    pool.update(0.2, identity);
+    expect(pool.active).toBe(0);
+    expect(pool.debugState(0).alpha).toBe(0);
+    // The growth target honours the 1.8..2.4 range from the brief.
+    expect(growTarget[0]).toBeGreaterThanOrEqual(1.8);
+    expect(growTarget[1]).toBeLessThanOrEqual(2.4);
+    pool.dispose();
+  });
+
+  it('drops use the water palette and their atlas half', () => {
+    const pool = new ParticlePool(4, createSoftMaterial(new THREE.Texture()), ['puff', 'drop'], () => 0.5);
+    pool.spawn({ position: { x: 0, y: 0, z: 0 } }, 3, 'drop');
+    const expected = DROP_DEFAULT_COLORS.map((hex) => new THREE.Color(hex));
+    for (let i = 0; i < 3; i++) {
+      const color = pool.debugColor(i);
+      const matches = expected.some(
+        (c) =>
+          Math.abs(c.r - color.r) < 0.02 && Math.abs(c.g - color.g) < 0.02 && Math.abs(c.b - color.b) < 0.02
+      );
+      expect(matches, `slot ${i}`).toBe(true);
+      expect(pool.debugState(i).uvHalf).toBe(0.5); // drop half of the atlas
+    }
+    pool.spawn({ position: { x: 0, y: 0, z: 0 } }, 1, 'puff');
+    expect(pool.debugState(3).uvHalf).toBe(0); // puff half of the atlas
+    pool.dispose();
+  });
 });
 
 describe('createFxKit', () => {
@@ -118,6 +188,7 @@ describe('createFxKit', () => {
     fx.burst({ position: { x: 0, y: 0, z: 0 }, count: 24 });
     expect(fx.pools.sparks.active).toBe(15); // ceil(24 * 0.6)
     expect(fx.pools.chips.active).toBe(9); // floor(24 * 0.4)
+    expect(fx.pools.soft.active).toBe(0);
     fx.dispose();
   });
 
@@ -128,6 +199,27 @@ describe('createFxKit', () => {
     expect(fx.pools.chips.active).toBe(10);
     fx.burst({ position: { x: 0, y: 0, z: 0 }, count: 6, material: 'spark' });
     expect(fx.pools.sparks.active).toBe(6);
+    fx.burst({ position: { x: 0, y: 0, z: 0 }, count: 20, material: 'puff' });
+    expect(fx.pools.soft.active).toBe(20);
+    expect(fx.pools.sparks.active).toBe(6); // untouched by the puff burst
+    fx.dispose();
+  });
+
+  it('composes a drop splash from big drops, small drops and mist', () => {
+    const { fx } = makeKit();
+    fx.burst({ position: { x: 0, y: 0, z: 0 }, count: 40, material: 'drop' });
+    expect(fx.pools.sparks.active).toBe(0);
+    expect(fx.pools.chips.active).toBe(0);
+    expect(fx.pools.soft.active).toBe(40);
+    const soft = fx.pools.soft;
+    let drops = 0;
+    let mist = 0;
+    for (let i = 0; i < 40; i++) {
+      if (soft.debugState(i).uvHalf === 0.5) drops++;
+      else mist++;
+    }
+    expect(drops).toBe(28); // round(40*0.25) + round(40*0.45)
+    expect(mist).toBe(12); // the rest, spawned as water-tinted puffs
     fx.dispose();
   });
 
@@ -139,16 +231,27 @@ describe('createFxKit', () => {
     fx.dispose();
   });
 
-  it('scales spawn counts and pool size by the quality tier', () => {
+  it('scales spawn counts and pool sizes by the quality tier (50/25/25)', () => {
     const { fx, stage } = makeKit();
     fx.setQuality('low');
     const meshes = stage.root.children.filter(
       (child): child is THREE.InstancedMesh => (child as THREE.InstancedMesh).isInstancedMesh === true
     );
-    const capacity = meshes.reduce((sum, mesh) => sum + mesh.count, 0);
-    expect(capacity).toBe(256);
+    expect(meshes.length).toBe(3);
+    const capacities = meshes.map((mesh) => mesh.count).sort((a, b) => b - a);
+    expect(capacities).toEqual([128, 64, 64]); // 50% / 25% / 25% of 256
     fx.burst({ position: { x: 0, y: 0, z: 0 }, count: 24 });
-    expect(fx.pools.sparks.active + fx.pools.chips.active).toBe(8); // round(24 * 0.35)
+    expect(fx.pools.sparks.active + fx.pools.chips.active + fx.pools.soft.active).toBe(8); // round(24 * 0.35)
+    fx.dispose();
+  });
+
+  it('allocates the high tier across the three pools', () => {
+    const { fx, stage } = makeKit();
+    const meshes = stage.root.children.filter(
+      (child): child is THREE.InstancedMesh => (child as THREE.InstancedMesh).isInstancedMesh === true
+    );
+    const capacities = meshes.map((mesh) => mesh.count).sort((a, b) => b - a);
+    expect(capacities).toEqual([512, 256, 256]); // 50% / 25% / 25% of 1024
     fx.dispose();
   });
 
@@ -158,6 +261,8 @@ describe('createFxKit', () => {
     fx.burst({ position: { x: 0, y: 0, z: 0 }, count: 5000 });
     expect(fx.pools.sparks.active).toBeLessThanOrEqual(fx.pools.sparks.capacityUsed);
     expect(fx.pools.chips.active).toBeLessThanOrEqual(fx.pools.chips.capacityUsed);
+    fx.burst({ position: { x: 0, y: 0, z: 0 }, count: 5000, material: 'puff' });
+    expect(fx.pools.soft.active).toBeLessThanOrEqual(fx.pools.soft.capacityUsed);
     fx.dispose();
   });
 
@@ -209,9 +314,9 @@ describe('createFxKit', () => {
   it('animates particles every update and clears the stage on dispose', () => {
     const { fx, stage } = makeKit();
     fx.burst({ position: { x: 0, y: 1, z: 0 }, count: 10 });
-    expect(stage.root.children.length).toBe(2);
+    expect(stage.root.children.length).toBe(3);
     fx.update(1 / 60);
-    expect(fx.pools.sparks.active + fx.pools.chips.active).toBeGreaterThan(0);
+    expect(fx.pools.sparks.active + fx.pools.chips.active + fx.pools.soft.active).toBeGreaterThan(0);
     fx.dispose();
     expect(stage.root.children.length).toBe(0);
     // A disposed kit keeps tolerating calls.

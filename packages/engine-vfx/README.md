@@ -13,41 +13,53 @@ const fx = createFxKit(stage, { overlay, reducedMotion: settings.reducedMotion }
 fx.update(dt);
 // on impact:
 fx.burst({ position: contact, colors: [0xffd27d, 0xff8a3d], count: 80, speed: 5, spread: 0.9 });
+// a splash / a dust cloud / a celebration:
+fx.burst({ position: pos, material: 'drop', count: 120 });
+fx.burst({ position: footfall, material: 'puff', count: 40, size: 0.8 });
+fx.burst({ position: goal, material: 'chip', colors: [0xff5d73, 0xffd166], count: 70 });
 fx.shake(0.4);
 fx.hitStop(0.08);
 fx.flash('#fff3c4', 0.2, 0.15);
 ```
 
-## Particles
+## Pools and materials
 
-Two `InstancedMesh` pools, one draw call each:
+Three `InstancedMesh` pools, one draw call each (per tier: high 1024 / medium
+512 / low 256 total instances, split 50% sparks / 25% chips / 25% soft; the
+spawn counts additionally scale by 1 / 0.6 / 0.35 per tier):
 
-| Pool     | Blending | Look                                                           | Fade                                  |
-| -------- | -------- | -------------------------------------------------------------- | ------------------------------------- |
-| `sparks` | additive | soft round glow (procedural sprite)                            | colour darkens to black = invisible   |
-| `chips`  | normal   | shaded rounded slab, anisotropic + spin (confetti/debris/dust) | shrinks out over the last 40% of life |
+| Pool     | Blending | Texture                                                              | Fade                                     |
+| -------- | -------- | -------------------------------------------------------------------- | ---------------------------------------- |
+| `sparks` | additive | round envelope with a hot head → dim tail                            | colour darkens to black = invisible      |
+| `chips`  | normal   | shaded rounded slab                                                  | shrinks out over the last 40% of life    |
+| `soft`   | normal   | 2×1 atlas: noise-modulated fog blob / drop with off-centre highlight | per-particle alpha (instanced attribute) |
 
-Pool size follows the quality tier: **1024 / 512 / 256** instances (60% sparks,
-40% chips). Spawning scales down with the tier (1 / 0.6 / 0.35). Particles live
-in a ring buffer — the oldest is recycled when a pool is full. Every frame each
-alive instance is billboarded to `stage.camera` (chips additionally roll around
-the view axis), so no per-particle geometry is needed.
+Particles live in ring buffers — the oldest is recycled when a pool is full.
+Every frame each alive instance is billboarded; chips additionally roll around
+the view axis and sparks **stretch along their screen-space velocity** (stretch
+grows with speed up to ~3.4×, and slow sparks degenerate to round dots).
 
-### `burst(options)`
+### `burst(options)` materials
 
 `count` (default 24), `speed` (m/s), `size` (m), `lifetime` (s), `gravity`
 (m/s², positive is down) and `spread` (0..1, 1 = full sphere) are means with
-individual scatter around them. `direction` aims the cone (default up);
-`color` / `colors` set the palette, otherwise the pool default is used
-(ember-gold sparks, stone/dust chips).
+individual scatter around them; `direction` aims the cone (default up).
+
+| `material` | Pool           | Look & when to use it                                                                                                                                                       | Default palette                           |
+| ---------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| `'mix'`    | sparks + chips | The standard impact: 60% velocity-stretched sparks, 40% debris chips.                                                                                                       | ember golds + stone neutrals              |
+| `'spark'`  | sparks         | Metal hits, laser bursts, embers.                                                                                                                                           | `#FFD27D #FFB347 #FFF3C4 #FF8A3D #FFF6E0` |
+| `'chip'`   | chips          | Confetti, splintering wood, shell casings.                                                                                                                                  | `#E8E2D4 #C9B8A0 #8F8577 #5C554B`         |
+| `'puff'`   | soft           | Dust, smoke, sand: slow, high drag, slight upward drift, size grows ~1.8–2.4× over life, alpha flat then fades over the last 60%, capped at 0.45 so clouds build up softly. | `#D9C7A3 #CFC8BC #A8977D`                 |
+| `'drop'`   | soft           | Water and liquids: one call composes ~25% big drops up the main column + ~45% small drops scattering + the rest as water-tinted mist puffs.                                 | `#E8F7FF #9FDBF7 #5FB9E6`                 |
 
 Additive beyond the contract:
 
-- `material: 'spark' | 'chip' | 'mix'` — default `'mix'` splits each burst 60%
-  sparks / 40% chips, which reads as a rich impact out of the box.
 - `fx.setQuality(tier)` applies a tier at runtime (rebuilds the pools).
-- `fx.pools` exposes the two `ParticlePool`s (each has `.active`, `.spawn()`,
-  `.spawnRaw()`, `.debugState(i)`) for advanced effects and debugging.
+- `fx.pools` exposes the three `ParticlePool`s (each has `.active`,
+  `.capacityUsed`, `.spawn(opts, count, style)`, `.spawnRaw()`,
+  `.debugState(i)`, `.debugColor(i)`, `.debugScaleX(i)`) for advanced effects
+  and debugging.
 
 ## Shake, hit-stop, flash
 
@@ -77,6 +89,6 @@ ctx.onQualityChange((tier) => fx.setQuality(tier));
 
 ## Disposal
 
-`fx.dispose()` releases both geometries, materials and textures, removes the
+`fx.dispose()` releases all geometries, materials and textures, removes the
 meshes from `stage.root` and removes the flash layer from the overlay. Games
 must not dispose the kit themselves — the runtime owns it.

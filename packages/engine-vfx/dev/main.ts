@@ -120,7 +120,7 @@ interface BurstCue {
   drag?: number;
   direction?: Vec3;
   colors?: number[];
-  material?: 'spark' | 'chip' | 'mix' | undefined;
+  material?: 'spark' | 'chip' | 'puff' | 'drop' | 'mix' | undefined;
   shake: number;
   flash?: { color: string; opacity: number; seconds: number };
 }
@@ -156,32 +156,32 @@ const cues: BurstCue[] = [
     flash: { color: '#fff6d8', opacity: 0.3, seconds: 0.3 },
   },
   {
-    // Dust kick — a landing: low, floaty, low-contrast against the ground so
-    // it reads as haze rather than debris.
+    // Dust kick — a landing: slow, buoyant puffs that grow and thin out while
+    // hanging in the air.
     position: { x: 2.6, y: 0.14, z: 1.2 },
-    count: 36,
-    speed: 2.6,
-    size: 0.5,
-    lifetime: 1.6,
-    gravity: 0.5,
-    drag: 2,
+    count: 52,
+    speed: 1.5,
+    size: 0.85,
+    lifetime: 2.3,
     spread: 1,
-    colors: [0x8a7f6c, 0x6f6659, 0x57503f],
-    material: 'chip',
+    gravity: -0.35,
+    drag: 2.8,
+    colors: [0xd9c7a3, 0xcfc8bc, 0xa8977d],
+    material: 'puff',
     shake: 0.12,
   },
   {
-    // Water splash — tight upward cone, fast droplets.
+    // Water splash — big drops up the main column, small drops scattering,
+    // a mist of water-tinted puffs, all composed by material 'drop'.
     position: { x: 0.6, y: 0.06, z: 2.2 },
-    count: 110,
-    speed: 5.6,
-    size: 0.1,
-    lifetime: 0.9,
-    gravity: 12.5,
-    spread: 0.45,
+    count: 120,
+    speed: 5.8,
+    size: 0.14,
+    lifetime: 1,
+    gravity: 12,
+    spread: 0.5,
     direction: { x: 0, y: 1, z: 0.15 },
-    colors: [0xbfe6ff, 0x8ec9f2, 0xffffff, 0x6fb6e8],
-    material: 'mix',
+    material: 'drop',
     shake: 0.2,
   },
 ];
