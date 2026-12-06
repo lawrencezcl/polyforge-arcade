@@ -1,0 +1,34 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "exactOptionalPropertyTypes": false,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "moduleResolution": "bundler",
+    "module": "ESNext",
+    "target": "ES2023",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "noEmit": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "forceConsistentCasingInFileNames": true,
+    "types": ["vite/client"],
+    "paths": {
+      "@polyforge/game-sdk/testing": ["./packages/game-sdk/src/testing.ts"],
+      "@polyforge/game-sdk": ["./packages/game-sdk/src/index.ts"],
+      "@polyforge/engine": ["./packages/engine/src/index.ts"],
+      "@polyforge/engine-input": ["./packages/engine-input/src/index.ts"],
+      "@polyforge/engine-audio": ["./packages/engine-audio/src/index.ts"],
+      "@polyforge/engine-vfx": ["./packages/engine-vfx/src/index.ts"],
+      "@polyforge/engine-physics": ["./packages/engine-physics/src/index.ts"],
+      "@polyforge/storage": ["./packages/storage/src/index.ts"],
+      "@polyforge/rng": ["./packages/rng/src/index.ts"],
+      "@polyforge/net": ["./packages/net/src/index.ts"],
+      "@polyforge/ui": ["./packages/ui/src/index.ts"]
+    }
+  }
+}

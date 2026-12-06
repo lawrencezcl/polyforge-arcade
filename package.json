@@ -8,13 +8,14 @@
   },
   "packageManager": "pnpm@12.26.0",
   "scripts": {
-    "dev": "pnpm dev:legacy",
-    "build": "pnpm build:legacy",
-    "preview": "pnpm preview:legacy",
+    "dev": "pnpm run dev:legacy",
+    "build": "pnpm run build:legacy",
+    "preview": "pnpm run preview:legacy",
     "dev:legacy": "vite --config apps/legacy/vite.config.ts --port=3000 --host=0.0.0.0",
     "build:legacy": "vite build --config apps/legacy/vite.config.ts",
     "preview:legacy": "vite preview --config apps/legacy/vite.config.ts",
-    "typecheck": "pnpm typecheck:legacy && tsc -p tsconfig.json --noEmit",
+    "typecheck:legacy": "tsc -p apps/legacy/tsconfig.json",
+    "typecheck": "pnpm run typecheck:legacy && tsc -p tsconfig.json --noEmit",
     "typecheck:new": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint .",
     "lint:fix": "eslint --fix .",
@@ -22,7 +23,7 @@
     "test:watch": "vitest",
     "format:check": "prettier --check .",
     "format": "prettier --write .",
-    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm format:check",
+    "check": "pnpm run typecheck && pnpm run lint && pnpm run test && pnpm run format:check",
     "clean": "rm -rf dist"
   },
   "dependencies": {
