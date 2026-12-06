@@ -23,6 +23,12 @@ export interface EnvironmentTuning {
   fillIntensity: number;
   /** Default clear colour. */
   clearColor: number;
+  /**
+   * Whether the captured sky itself becomes `scene.background` (outdoor
+   * presets). Studio keeps a flat clear colour — the room probe as a backdrop
+   * would be distracting.
+   */
+  skyBackground: boolean;
   /** Default fog; `null` clears it. */
   fog: { color: number; near: number; far: number } | null;
   /** Builds the (disposable) sky scene the IBL is captured from. */
@@ -63,7 +69,7 @@ function createSkyDome(top: number, horizon: number, ground: number): THREE.Mesh
       varying vec3 vDirection;
       void main() {
         float h = vDirection.y;
-        vec3 sky = mix(horizonColor, topColor, pow(max(h, 0.0), 0.55));
+        vec3 sky = mix(horizonColor, topColor, pow(max(h, 0.0), 0.35));
         vec3 below = mix(horizonColor, groundColor, pow(max(-h, 0.0), 0.7));
         gl_FragColor = vec4(h >= 0.0 ? sky : below, 1.0);
       }
@@ -122,6 +128,33 @@ function disposeScene(scene: THREE.Scene): void {
   });
 }
 
+/**
+ * Builds the visible backdrop for an outdoor preset: the same dome and
+ * emitters the IBL was captured from, scaled up to sit inside the default
+ * camera frustum. `scene.background` cannot show a PMREM texture (three only
+ * renders cube textures or flat quads there), so the stage owns this group.
+ * Returns null for presets without a sky (studio). The caller owns the group
+ * and releases it with a deep dispose on preset change and stage disposal.
+ */
+export function buildBackground(preset: EnvironmentPreset): THREE.Group | null {
+  if (preset === 'studio') return null;
+  const tuning = environmentTuning(preset);
+  const sky = tuning.build();
+  const group = new THREE.Group();
+  group.name = `sky-background-${preset}`;
+  for (const child of [...sky.children]) {
+    child.scale.multiplyScalar(BACKGROUND_SCALE);
+    child.renderOrder = -1000;
+    const material = (child as THREE.Mesh).material as (THREE.Material & { fog?: boolean }) | undefined;
+    if (material) material.fog = false;
+    group.add(child);
+  }
+  return group;
+}
+
+/** Visible backdrop radius = SKY_RADIUS * BACKGROUND_SCALE, inside camera far 500. */
+const BACKGROUND_SCALE = 3;
+
 // ---------------------------------------------------------------------------
 // Presets
 // ---------------------------------------------------------------------------
@@ -145,24 +178,26 @@ export function environmentTuning(preset: EnvironmentPreset): EnvironmentTuning 
         fillGround: 0x43474d,
         fillIntensity: 0.9,
         clearColor: 0x1d2025,
+        skyBackground: false,
         fog: null,
         // The classic three.js room probe: a balanced neutral studio.
         build: () => new RoomEnvironment(),
       };
     case 'day':
       return {
-        envIntensity: 1.0,
+        envIntensity: 0.9,
         sunDirection: new THREE.Vector3(30, 52, 18),
         sunColor: 0xfff3de,
-        sunIntensity: 3.0,
+        sunIntensity: 3.2,
         fillSky: 0xbcd8f7,
         fillGround: 0x6d8a58,
-        fillIntensity: 1.1,
-        clearColor: 0xa9cdec,
+        fillIntensity: 0.75,
+        clearColor: 0x9fc4e9,
+        skyBackground: true,
         fog: { color: 0xc6def5, near: 60, far: 260 },
         build: () =>
           skyScene(
-            createSkyDome(0x2f6fd0, 0xcfe3fa, 0x51663e),
+            createSkyDome(0x2f6fd0, 0xbcd8f2, 0x51663e),
             createEmitter(new THREE.Vector3(30, 52, 18), [9.5, 8.6, 7.2], 7)
           ),
       };
@@ -176,6 +211,7 @@ export function environmentTuning(preset: EnvironmentPreset): EnvironmentTuning 
         fillGround: 0x453429,
         fillIntensity: 0.85,
         clearColor: 0xd88f62,
+        skyBackground: true,
         fog: { color: 0xdda07d, near: 50, far: 220 },
         build: () =>
           skyScene(
@@ -185,19 +221,20 @@ export function environmentTuning(preset: EnvironmentPreset): EnvironmentTuning 
       };
     case 'night':
       return {
-        envIntensity: 0.5,
+        envIntensity: 0.62,
         sunDirection: new THREE.Vector3(-22, 46, -34),
         sunColor: 0xb9cfef,
-        sunIntensity: 0.55,
+        sunIntensity: 0.75,
         fillSky: 0x23355a,
         fillGround: 0x0a0d16,
         fillIntensity: 0.4,
         clearColor: 0x0a0f1d,
+        skyBackground: true,
         fog: { color: 0x0d1326, near: 40, far: 190 },
         build: () =>
           skyScene(
-            createSkyDome(0x040710, 0x16223f, 0x050608),
-            createEmitter(new THREE.Vector3(-22, 46, -34), [1.5, 1.8, 2.4], 5),
+            createSkyDome(0x040710, 0x1b2a4d, 0x050608),
+            createEmitter(new THREE.Vector3(-22, 46, -34), [1.9, 2.3, 3.1], 5),
             createStars(320, [1.6, 1.7, 2.0])
           ),
       };

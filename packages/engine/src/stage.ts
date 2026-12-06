@@ -12,7 +12,7 @@ import type {
   StageSize,
   Vec3,
 } from '@polyforge/game-sdk';
-import { capturePreset, environmentTuning } from './environment';
+import { buildBackground, capturePreset, environmentTuning } from './environment';
 import { buildPostPipeline, type PostPipeline } from './post';
 
 /**
@@ -106,7 +106,12 @@ export function createStage(container: HTMLElement, options: StageOptions = {}):
       if (built) {
         pipeline = built;
         pipeline.setSize(width, height);
+        // EffectComposer turns the renderer's autoClear off for its passes;
+        // the direct path below relies on it, so it must be ours to manage.
+        renderer.autoClear = false;
       }
+    } else {
+      renderer.autoClear = true;
     }
   };
 
@@ -183,12 +188,18 @@ export function createStage(container: HTMLElement, options: StageOptions = {}):
 
   let pmrem = new THREE.PMREMGenerator(renderer);
   let envDisposer: (() => void) | null = null;
+  let backgroundGroup: THREE.Group | null = null;
   let currentEnv: EnvironmentPreset | { url: string; intensity?: number } = options.environment ?? 'studio';
   const contextRestoredListeners = new Set<() => void>();
 
   const applyEnvironment = (env: EnvironmentPreset | { url: string; intensity?: number }): void => {
     envDisposer?.();
     envDisposer = null;
+    if (backgroundGroup) {
+      scene.remove(backgroundGroup);
+      disposeDeep(backgroundGroup);
+      backgroundGroup = null;
+    }
 
     if (typeof env === 'string') {
       const captured = capturePreset(pmrem, env);
@@ -196,6 +207,12 @@ export function createStage(container: HTMLElement, options: StageOptions = {}):
       envDisposer = captured.dispose;
       const tuning = environmentTuning(env);
       scene.environmentIntensity = tuning.envIntensity;
+      // Outdoor presets show the gradient sky itself; games that want a flat
+      // backdrop remove the `sky-background-*` group from the scene.
+      backgroundGroup = buildBackground(env);
+      if (backgroundGroup) scene.add(backgroundGroup);
+      scene.background = null;
+      scene.backgroundIntensity = tuning.envIntensity;
       sun.color.set(tuning.sunColor);
       sun.intensity = tuning.sunIntensity;
       sunDirection.copy(tuning.sunDirection).normalize();
@@ -212,6 +229,8 @@ export function createStage(container: HTMLElement, options: StageOptions = {}):
       const target = pmrem.fromEquirectangular(texture);
       scene.environment = target.texture;
       scene.environmentIntensity = env.intensity ?? 1;
+      scene.background = target.texture;
+      scene.backgroundIntensity = env.intensity ?? 1;
       texture.dispose();
       envDisposer = () => target.dispose();
     }
@@ -348,6 +367,7 @@ export function createStage(container: HTMLElement, options: StageOptions = {}):
       pipeline?.dispose();
       envDisposer?.();
       scene.environment = null;
+      scene.background = null;
       scene.fog = null;
       disposeDeep(scene);
       sun.dispose();

@@ -52,7 +52,11 @@ export function buildPostPipeline(
   });
   composer.addPass(new RenderPass(scene, camera));
 
+  // Effects are grouped into passes: postprocessing forbids merging two
+  // convolution-class effects (SMAA, chromatic aberration) into one pass, so
+  // neon splits them; everything else merges for free.
   const effects: Effect[] = [];
+  const secondPass: Effect[] = [];
   if (profile === 'soft' || profile === 'neon' || profile === 'flat') {
     effects.push(new SMAAEffect({ preset: SMAAPreset.MEDIUM }));
   }
@@ -87,14 +91,18 @@ export function buildPostPipeline(
     const noise = new NoiseEffect({ blendFunction: BlendFunction.SCREEN, premultiply: true });
     noise.blendMode.opacity.value = 0.045; // barely-there grain; also dithers gradients
     const vignette = new VignetteEffect({ offset: 0.16, darkness: 0.42 });
-    effects.push(bloom, chromatic, noise, vignette);
+    effects.push(bloom, noise, vignette);
+    secondPass.push(chromatic);
   }
 
-  // Tone mapping must run after every HDR-blending effect and last in the
-  // final pass, or the sRGB encode happens on un-mapped values.
-  effects.push(new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC }));
+  // Tone mapping must run after every HDR-blending effect and last overall,
+  // or the sRGB encode happens on un-mapped values.
+  (secondPass.length ? secondPass : effects).push(
+    new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC })
+  );
 
   composer.addPass(new EffectPass(camera, ...effects));
+  if (secondPass.length) composer.addPass(new EffectPass(camera, ...secondPass));
 
   return {
     composer,
