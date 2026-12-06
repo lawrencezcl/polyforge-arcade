@@ -323,6 +323,15 @@ describe('createAudio', () => {
     expect(ramps[ramps.length - 1]?.args[0]).toBe(0.0001); // ends silent: no click
   });
 
+  it('resolves loadAudio with the decoded sample so the asset store can expose it', async () => {
+    const audio = createAudio();
+    fake.decodedDurations = [0.5];
+    const decoded = await audio.loadAudio('chime', new ArrayBuffer(8));
+    expect(decoded.duration).toBe(0.5);
+    audio.dispose();
+    await expect(audio.loadAudio('chime', new ArrayBuffer(8))).rejects.toThrow('disposed');
+  });
+
   it('adds ±6% random pitch only when the caller did not pin one', async () => {
     const audio = createAudio();
     await audio.loadAudio('hit', new ArrayBuffer(8));

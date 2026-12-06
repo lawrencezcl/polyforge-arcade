@@ -378,12 +378,16 @@ export function createAudio(options?: { storage?: StorageLike }): AudioService {
     isMuted: () => muted,
 
     loadAudio: async (key, data) => {
-      if (disposed) return;
+      // Resolving without a buffer is not an option, so a disposed or
+      // AudioContext-less service fails the load instead of staying silent.
+      if (disposed) throw new Error('The audio service has been disposed');
       const context = ensureContext();
       if (!context) throw new Error('Web Audio is not available in this environment');
       // decodeAudioData detaches the buffer; keep the caller's copy intact.
       const buffer = await context.decodeAudioData(data.slice(0));
       samples.set(key, buffer);
+      // Handed back so the asset loader can expose it through AssetStore.audio.
+      return buffer;
     },
 
     unlock: () => {
