@@ -7,14 +7,14 @@ values and limitations.
 
 ## Exports
 
-| Export                | Purpose                                                       |
-| --------------------- | ------------------------------------------------------------- |
-| `createStage`         | Renderer + lights + environments + post-processing + quality  |
-| `createCameraRig`     | The one owner of the camera transform                         |
-| `createAssetLoader`   | Manifest → `AssetStore` (glTF/DRACO/KTX2/Meshopt, textures…)  |
-| `createStore`         | Minimal observable value (`get`/`set`/`subscribe`)            |
-| `mountGame`           | Loads, mounts and runs a `GameDefinition` → `GameHandle`      |
-| `StageOptions`        | Options type for `createStage`                                |
+| Export              | Purpose                                                      |
+| ------------------- | ------------------------------------------------------------ |
+| `createStage`       | Renderer + lights + environments + post-processing + quality |
+| `createCameraRig`   | The one owner of the camera transform                        |
+| `createAssetLoader` | Manifest → `AssetStore` (glTF/DRACO/KTX2/Meshopt, textures…) |
+| `createStore`       | Minimal observable value (`get`/`set`/`subscribe`)           |
+| `mountGame`         | Loads, mounts and runs a `GameDefinition` → `GameHandle`     |
+| `StageOptions`      | Options type for `createStage`                               |
 
 ## createStage
 
@@ -22,9 +22,9 @@ values and limitations.
 import { createStage } from '@polyforge/engine';
 
 const stage = createStage(document.getElementById('stage')!, {
-  quality: 'high',       // 'low' | 'medium' | 'high'
-  post: 'soft',          // 'none' | 'soft' | 'neon' | 'flat'
-  environment: 'day',    // 'studio' | 'day' | 'sunset' | 'night'
+  quality: 'high', // 'low' | 'medium' | 'high'
+  post: 'soft', // 'none' | 'soft' | 'neon' | 'flat'
+  environment: 'day', // 'studio' | 'day' | 'sunset' | 'night'
 });
 stage.setShadowBounds(new THREE.Vector3(0, 0, 0), 20); // once per level
 // … per frame:
@@ -34,11 +34,11 @@ stage.render();
 
 ### Quality tiers
 
-| Tier     | Pixel ratio cap | Shadows                        | Post-processing      | Notes                       |
-| -------- | --------------- | ------------------------------ | -------------------- | --------------------------- |
-| `low`    | 1.0             | off (also via `setShadows`)    | bypassed             | canvas MSAA off by default  |
-| `medium` | 1.5             | on, 1024² shadow map           | composer, MSAA 2     |                             |
-| `high`   | `maxDpr` (2)    | on, 2048² shadow map           | composer, MSAA 4     | default                     |
+| Tier     | Pixel ratio cap | Shadows                     | Post-processing  | Notes                      |
+| -------- | --------------- | --------------------------- | ---------------- | -------------------------- |
+| `low`    | 1.0             | off (also via `setShadows`) | bypassed         | canvas MSAA off by default |
+| `medium` | 1.5             | on, 1024² shadow map        | composer, MSAA 2 |                            |
+| `high`   | `maxDpr` (2)    | on, 2048² shadow map        | composer, MSAA 4 | default                    |
 
 `setQuality(tier)` swaps these live; the game is notified through
 `ctx.onQualityChange` (handled by `mountGame`). `options.shadows: false` keeps
@@ -51,12 +51,12 @@ All four are procedural — **no HDRI downloads**. Each sets: IBL
 (outdoor presets), sun direction/colour/intensity, hemisphere fill
 sky/ground/level, clear colour and default fog.
 
-| Preset    | Sun                              | Fill                | Fog                    | Clear colour |
-| --------- | -------------------------------- | ------------------- | ---------------------- | ------------ |
-| `studio`  | neutral white, 2.2, from (6,10,4)| grey/steel, 0.9     | none                   | `#1d2025`    |
-| `day`     | warm white, 3.2, high angle      | sky blue/grass, 0.75| `#c6def5` 60→260       | `#9fc4e9`    |
-| `sunset`  | orange, 2.6, low at +x           | peach/brown, 0.85   | `#dda07d` 50→220       | `#d88f62`    |
-| `night`   | cool moonlight, 0.75             | deep blue/black, 0.4| `#0d1326` 40→190       | `#0a0f1d`    |
+| Preset   | Sun                               | Fill                 | Fog              | Clear colour |
+| -------- | --------------------------------- | -------------------- | ---------------- | ------------ |
+| `studio` | neutral white, 2.2, from (6,10,4) | grey/steel, 0.9      | none             | `#1d2025`    |
+| `day`    | warm white, 3.2, high angle       | sky blue/grass, 0.75 | `#c6def5` 60→260 | `#9fc4e9`    |
+| `sunset` | orange, 2.6, low at +x            | peach/brown, 0.85    | `#dda07d` 50→220 | `#d88f62`    |
+| `night`  | cool moonlight, 0.75              | deep blue/black, 0.4 | `#0d1326` 40→190 | `#0a0f1d`    |
 
 IBL comes from a PMREM capture: `studio` uses three's `RoomEnvironment`, the
 others use a generated gradient sky with HDR sun/moon discs (and stars at
@@ -67,12 +67,12 @@ and leaves the lights untouched.
 
 ### Post profiles
 
-| Profile | Contents                                                                    |
-| ------- | --------------------------------------------------------------------------- |
-| `none`  | direct render (renderer's own ACES + sRGB)                                  |
-| `soft`  | SMAA + restrained bloom (threshold 1.0, only HDR emitters glow) + vignette  |
-| `neon`  | stronger bloom + chromatic aberration (own pass) + light grain + vignette   |
-| `flat`  | SMAA only                                                                   |
+| Profile | Contents                                                                   |
+| ------- | -------------------------------------------------------------------------- |
+| `none`  | direct render (renderer's own ACES + sRGB)                                 |
+| `soft`  | SMAA + restrained bloom (threshold 1.0, only HDR emitters glow) + vignette |
+| `neon`  | stronger bloom + chromatic aberration (own pass) + light grain + vignette  |
+| `flat`  | SMAA only                                                                  |
 
 **Colour pipeline:** the scene always renders into HalfFloat linear buffers.
 Every composer path finishes with a `ToneMappingEffect` (ACES, matching the
@@ -106,10 +106,15 @@ a running game on loss.
 
 ```ts
 const rig = createCameraRig(stage, { getTrauma: () => fx.trauma });
-rig.setPose({ x: 0, y: 5, z: 12 }, { x: 0, y: 1, z: 0 });            // snap
-rig.follow(targetObject3DOrFn, { offset: { x: 0, y: 4, z: 8 }, lookOffset: { x: 0, y: 1, z: 0 }, damping: 6, fov: 50 });
+rig.setPose({ x: 0, y: 5, z: 12 }, { x: 0, y: 1, z: 0 }); // snap
+rig.follow(targetObject3DOrFn, {
+  offset: { x: 0, y: 4, z: 8 },
+  lookOffset: { x: 0, y: 1, z: 0 },
+  damping: 6,
+  fov: 50,
+});
 rig.setFov(55);
-rig.update(dt);   // called by the runtime every rendered frame
+rig.update(dt); // called by the runtime every rendered frame
 ```
 
 - Damping is frame-rate independent: `1 - exp(-k·dt)` (default `k = 8`, FOV
@@ -151,12 +156,12 @@ const instance = store.model('ball'); // fresh clone, shared geometry/materials
 const handle = await mountGame(def, services, {
   stage,
   overlay: document.getElementById('fx-overlay')!,
-  countdownSeconds: 3,     // 0 disables
+  countdownSeconds: 3, // 0 disables
   stepHz: 60,
   autoPauseOnHidden: true,
   onExit: () => router.back(),
 });
-handle.start({ mode: 'daily' });   // or handle.restart()
+handle.start({ mode: 'daily' }); // or handle.restart()
 ```
 
 - **Mount order** (§3.1): `input.setBindings` → assets → physics (only when
