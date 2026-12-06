@@ -3,13 +3,13 @@ import type { LeaderboardEntry as SdkLeaderboardEntry } from '@polyforge/game-sd
 import {
   DailySeedResponseSchema,
   HealthResponseSchema,
-  LeaderboardEntry,
   LeaderboardResponseSchema,
   ScoreSubmissionSchema,
   leaderboardSearchParams,
   ENDPOINTS,
   LIMITS,
 } from './protocol';
+import type { LeaderboardEntry } from './protocol';
 
 // Assignability lock: the Worker validates rows against the protocol schema,
 // the SDK owns the public type, and the two must stay interchangeable.
@@ -79,7 +79,7 @@ describe('ScoreSubmissionSchema', () => {
 describe('response schemas', () => {
   it('parses a health response', () => {
     expect(
-      HealthResponseSchema.safeParse({ ok: true, version: '1.0.0', time: '2026-12-06T00:00:00.000Z' }).success,
+      HealthResponseSchema.safeParse({ ok: true, version: '1.0.0', time: '2026-12-06T00:00:00.000Z' }).success
     ).toBe(true);
     expect(HealthResponseSchema.safeParse({ ok: false, version: '1', time: 'x' }).success).toBe(false);
   });
@@ -98,8 +98,12 @@ describe('response schemas', () => {
   });
 
   it('parses a daily seed response', () => {
-    expect(DailySeedResponseSchema.safeParse({ gameId: 'g', date: '2026-12-06', seed: 7 }).success).toBe(true);
+    expect(DailySeedResponseSchema.safeParse({ gameId: 'g', date: '2026-12-06', seed: 7 }).success).toBe(
+      true
+    );
     expect(DailySeedResponseSchema.safeParse({ gameId: 'g', date: '20261206', seed: 7 }).success).toBe(false);
-    expect(DailySeedResponseSchema.safeParse({ gameId: 'g', date: '2026-12-06', seed: 1.5 }).success).toBe(false);
+    expect(DailySeedResponseSchema.safeParse({ gameId: 'g', date: '2026-12-06', seed: 1.5 }).success).toBe(
+      false
+    );
   });
 });

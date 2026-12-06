@@ -10,7 +10,8 @@ import { cleanupOldScores } from './cleanup';
 import type { Env } from './env';
 
 export default {
-  async fetch(request: Request, env: Env, _context: ExecutionContext): Promise<Response> {
+  // `run_worker_first: ["/api/*"]` keeps production traffic to /api/* only.
+  async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname.startsWith('/api/')) {
       return handleApi(request, env, Date.now());
@@ -18,7 +19,7 @@ export default {
     return env.ASSETS.fetch(request);
   },
 
-  async scheduled(_controller: ScheduledController, env: Env, _ctx: ExecutionContext): Promise<void> {
+  async scheduled(controller: ScheduledController, env: Env): Promise<void> {
     await cleanupOldScores(env.DB, Date.now());
   },
 };

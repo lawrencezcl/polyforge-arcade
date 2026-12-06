@@ -101,8 +101,16 @@ export interface ScoreSubmission {
 }
 
 export const ScoreSubmissionSchema = z.object({
-  gameId: z.string().min(1).max(64).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'gameId must be kebab-case'),
-  mode: z.string().min(1).max(64).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'mode must be kebab-case'),
+  gameId: z
+    .string()
+    .min(1)
+    .max(64)
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'gameId must be kebab-case'),
+  mode: z
+    .string()
+    .min(1)
+    .max(64)
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'mode must be kebab-case'),
   /** Any finite number; range checking happens against the catalog `scoreRange`. */
   score: z.number().refine(Number.isFinite, 'score must be a finite number'),
   /** uint32, matching `dailySeed()` output. */

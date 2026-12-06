@@ -37,15 +37,15 @@ Leaderboard entries for one game mode, sorted by the mode's `scoring`
 direction from the build-time catalog (`higher` = descending, `lower` =
 ascending). Ties get consecutive ranks.
 
-| Query    | Type                      | Required | Default | Notes                                              |
-| -------- | ------------------------- | -------- | ------- | -------------------------------------------------- |
-| `gameId` | kebab-case string         | yes      | —       | Must exist in the catalog                          |
-| `mode`   | kebab-case string         | yes      | —       | Must exist in the catalog                          |
-| `scope`  | `all` \| `daily` \| `weekly` | no    | `all`   | `daily`/`weekly` filter by UTC day / ISO UTC week  |
-| `limit`  | integer                   | no       | `10`    | Clamped to 1..50                                   |
+| Query    | Type                         | Required | Default | Notes                                             |
+| -------- | ---------------------------- | -------- | ------- | ------------------------------------------------- |
+| `gameId` | kebab-case string            | yes      | —       | Must exist in the catalog                         |
+| `mode`   | kebab-case string            | yes      | —       | Must exist in the catalog                         |
+| `scope`  | `all` \| `daily` \| `weekly` | no       | `all`   | `daily`/`weekly` filter by UTC day / ISO UTC week |
+| `limit`  | integer                      | no       | `10`    | Clamped to 1..50                                  |
 
 - Response `200`: `{ "entries": [{ "rank": 1, "name": "anon", "score": 120,
-  "mode": "daily-run", "achievedAt": "2026-12-06T10:00:00.000Z" }, …] }`
+"mode": "daily-run", "achievedAt": "2026-12-06T10:00:00.000Z" }, …] }`
 - `404` `{ "error": … }` — unknown game or mode.
 - `400` `{ "error": … }` — invalid parameters.
 - Cache-Control: `public, max-age=30` (short; safe to cache at the edge).
@@ -95,10 +95,10 @@ Body:
 The server-computed daily seed for a game, so a client can confirm the daily
 course before playing.
 
-| Query    | Type              | Required | Default      |
-| -------- | ----------------- | -------- | ------------ |
-| `gameId` | kebab-case string | yes      | —            |
-| `date`   | `YYYY-MM-DD`      | no       | today (UTC)  |
+| Query    | Type              | Required | Default     |
+| -------- | ----------------- | -------- | ----------- |
+| `gameId` | kebab-case string | yes      | —           |
+| `date`   | `YYYY-MM-DD`      | no       | today (UTC) |
 
 - Response `200`: `{ "gameId": "mini-golf-worlds", "date": "2026-12-06", "seed": 2874510203 }`
 - `400` for a missing `gameId` or a malformed `date`.

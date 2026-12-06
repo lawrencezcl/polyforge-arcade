@@ -52,25 +52,25 @@ describe('evaluateBudgets', () => {
   });
 
   it('keeps the documented thresholds', () => {
-    const [firstScreen, engine, flagship] = budgets();
-    expect(firstScreen.limitBytes).toBe(150 * KB);
-    expect(engine.targetBytes).toBe(350 * KB);
-    expect(flagship.limitBytes).toBe(5 * KB * KB);
-    expect(firstScreen.severity).toBe('hard');
-    expect(engine.severity).toBe('target');
+    const byId = Object.fromEntries(budgets().map((budget) => [budget.id, budget]));
+    expect(byId.firstScreen?.limitBytes).toBe(150 * KB);
+    expect(byId.engineBlock?.targetBytes).toBe(350 * KB);
+    expect(byId.flagship?.limitBytes).toBe(5 * KB * KB);
+    expect(byId.firstScreen?.severity).toBe('hard');
+    expect(byId.engineBlock?.severity).toBe('target');
   });
 });
 
 describe('formatBudgetReport', () => {
   it('prints items and verdicts', () => {
     const report = formatBudgetReport(
-      evaluateBudgets({ firstScreen: [{ name: 'assets/index.js', bytes: 200 * KB }] }),
+      evaluateBudgets({ firstScreen: [{ name: 'assets/index.js', bytes: 200 * KB }] })
     );
     expect(report).toContain('FAIL');
     expect(report).toContain('assets/index.js');
     expect(report).toContain('200.0 KB');
     const passing = formatBudgetReport(
-      evaluateBudgets({ firstScreen: [{ name: 'assets/index.js', bytes: 2 * KB }] }),
+      evaluateBudgets({ firstScreen: [{ name: 'assets/index.js', bytes: 2 * KB }] })
     );
     expect(passing).toContain('pass');
   });
@@ -78,9 +78,19 @@ describe('formatBudgetReport', () => {
 
 describe('manifest helpers', () => {
   const manifest = {
-    'index.html': { file: 'assets/index-a.js', isEntry: true, imports: ['_shared-b.js'], css: ['assets/index.css'] },
+    'index.html': {
+      file: 'assets/index-a.js',
+      isEntry: true,
+      imports: ['_shared-b.js'],
+      css: ['assets/index.css'],
+    },
     'src/heavy.ts': { file: 'assets/heavy-c.js', name: 'engine', imports: [] },
-    '_shared-b.js': { file: 'assets/shared-b.js', name: 'shared', imports: ['src/heavy.ts'], assets: ['assets/pic.png'] },
+    '_shared-b.js': {
+      file: 'assets/shared-b.js',
+      name: 'shared',
+      imports: ['src/heavy.ts'],
+      assets: ['assets/pic.png'],
+    },
     'games/demo/media/poster.jpg': { file: 'assets/poster-abc.jpg' },
     'games/demo/media/shot.jpg': { file: 'assets/shot-def.jpg' },
   };

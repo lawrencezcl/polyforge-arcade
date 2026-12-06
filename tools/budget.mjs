@@ -49,7 +49,10 @@ export function budgets() {
  * Pure verdict over measured Brotli sizes.
  * `measured` is `{ [budgetId]: Array<{ name: string, bytes: number }> }`;
  * `flagship` carries one item per flagship game.
- * @returns {{ rows: Array<object>, ok: boolean }}
+ * @param {Record<string, Array<{ name: string, bytes: number }>>} measured
+ * @returns {{ rows: Array<{ id: string, label: string, severity: 'hard'|'target',
+ *   items: Array<{ name: string, bytes: number }>, totalBytes: number,
+ *   limitBytes?: number, targetBytes?: number, status: 'pass'|'fail'|'over-target'|'empty' }>, ok: boolean }}
  */
 export function evaluateBudgets(measured) {
   const rows = [];
@@ -138,7 +141,9 @@ export function mediaFilesByGame(manifest, metas) {
     .filter(Boolean);
   const byGame = new Map();
   for (const { slug, meta } of metas) {
-    const names = [meta.media.poster, meta.media.thumbnail, ...(meta.media.screenshots ?? [])].filter(Boolean);
+    const names = [meta.media.poster, meta.media.thumbnail, ...(meta.media.screenshots ?? [])].filter(
+      Boolean
+    );
     const files = new Set();
     for (const [key, entry] of Object.entries(manifest)) {
       if (key.startsWith(`games/${slug}/media/`) && entry.file) files.add(entry.file);

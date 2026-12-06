@@ -10,7 +10,7 @@ A rebuild of the portal is in progress. `apps/legacy` is the production site and
 fixes only; all new work happens in `packages/*`, `games/*` and `apps/portal` beside it, as
 described in `docs/CONTRACT.md`.
 
-`pnpm build` already produces the *combined* artifact: the legacy site stays at the root of
+`pnpm build` already produces the _combined_ artifact: the legacy site stays at the root of
 `dist/` (byte-for-byte the current site) and the new portal is built to `dist/next/`, with
 prerendered game pages under `dist/next/game/<slug>/`. Until the domain switches, the portal
 lives under the `/next/` base path; changing the `PORTAL_BASE` build variable to `/` is the

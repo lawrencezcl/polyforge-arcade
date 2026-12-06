@@ -48,7 +48,7 @@ export class FakeD1 {
 
 export const MIGRATION_SQL = readFileSync(
   new URL('../../../infra/migrations/0001_scores.sql', import.meta.url),
-  'utf8',
+  'utf8'
 );
 
 /** A catalog.gen.json fixture covering both scoring directions. */

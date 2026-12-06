@@ -35,13 +35,13 @@ describe('buildCatalogJson', () => {
           }),
         },
       ],
-      now,
+      now
     );
     expect(json.version).toBe(1);
     expect(json.generatedAt).toBe('2026-12-06T00:00:00.000Z');
-    expect(json.games.map((game) => game.id)).toEqual(['alpha-game', 'zeta-game']);
+    expect(json.games.map((game: { id: string }) => game.id)).toEqual(['alpha-game', 'zeta-game']);
 
-    const [daily] = json.games[0].modes;
+    const [daily] = json.games[0]?.modes ?? [];
     expect(daily).toEqual({
       id: 'daily-run',
       name: 'Daily Run',

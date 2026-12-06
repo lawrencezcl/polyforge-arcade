@@ -34,34 +34,35 @@ describe('escapeHtml / url helpers', () => {
   it('builds absolute page URLs with base and trailing slash', () => {
     expect(absoluteUrl('https://madeplay.fun', '/next/', '')).toBe('https://madeplay.fun/next/');
     expect(absoluteUrl('https://madeplay.fun/', '/next/', 'game/demo-golf')).toBe(
-      'https://madeplay.fun/next/game/demo-golf/',
+      'https://madeplay.fun/next/game/demo-golf/'
     );
     expect(absoluteUrl('https://madeplay.fun', '/', 'games')).toBe('https://madeplay.fun/games/');
   });
 
   it('builds absolute asset URLs', () => {
     expect(assetUrl('https://madeplay.fun', '/next/', 'assets/poster-1.jpg')).toBe(
-      'https://madeplay.fun/next/assets/poster-1.jpg',
+      'https://madeplay.fun/next/assets/poster-1.jpg'
     );
   });
 });
 
 describe('JSON-LD builders', () => {
   it('emits VideoGame, WebApplication and BreadcrumbList in one graph', () => {
-    const graph = jsonLdGame('https://madeplay.fun', '/next/', game, 'https://madeplay.fun/next/assets/p.jpg');
-    expect(graph['@graph'].map((node) => node['@type'])).toEqual([
-      'VideoGame',
-      'WebApplication',
-      'BreadcrumbList',
-    ]);
-    const [videoGame] = graph['@graph'];
-    expect(videoGame.image).toBe('https://madeplay.fun/next/assets/p.jpg');
-    expect(videoGame.gamePlatform).toBe('Web browser');
+    const graph = jsonLdGame(
+      'https://madeplay.fun',
+      '/next/',
+      game,
+      'https://madeplay.fun/next/assets/p.jpg'
+    );
+    const nodes = graph['@graph'] as Array<{ '@type': string; image?: string; gamePlatform?: string }>;
+    expect(nodes.map((node) => node['@type'])).toEqual(['VideoGame', 'WebApplication', 'BreadcrumbList']);
+    expect(nodes[0]?.image).toBe('https://madeplay.fun/next/assets/p.jpg');
+    expect(nodes[0]?.gamePlatform).toBe('Web browser');
   });
 
   it('lists games as an ItemList', () => {
     const list = jsonLdItemList('https://madeplay.fun', '/next/', [game], 'All games');
-    expect(list.itemListElement[0].url).toBe('https://madeplay.fun/next/game/demo-golf/');
+    expect(list.itemListElement[0]?.url).toBe('https://madeplay.fun/next/game/demo-golf/');
     expect(list.numberOfItems).toBe(1);
   });
 });

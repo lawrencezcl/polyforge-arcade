@@ -60,7 +60,8 @@ async function getLeaderboard(env: Env, url: URL, now: number): Promise<Response
     ? (scopeParam as LeaderboardScope)
     : null;
   if (!scope) return errorResponse(400, `scope must be one of ${LEADERBOARD_SCOPES.join(', ')}`);
-  if (!Number.isInteger(limitParam) || limitParam < 1) return errorResponse(400, 'limit must be a positive integer');
+  if (!Number.isInteger(limitParam) || limitParam < 1)
+    return errorResponse(400, 'limit must be a positive integer');
   const limit = Math.min(limitParam, LIMITS.leaderboardLimitMax);
 
   const mode = findMode(gameId, modeId);
@@ -149,27 +150,17 @@ async function postScore(request: Request, env: Env, now: number): Promise<Respo
       return errorResponse(429, 'too many submissions; try again later', { 'Retry-After': '3600' });
     }
 
-    const betterThan =
-      mode.scoring === 'lower' ? 'AND score < ?' : 'AND score > ?';
+    const betterThan = mode.scoring === 'lower' ? 'AND score < ?' : 'AND score > ?';
     const better = await env.DB.prepare(
-      `SELECT COUNT(*) AS count FROM scores WHERE game_id = ? AND mode = ? ${betterThan}`,
+      `SELECT COUNT(*) AS count FROM scores WHERE game_id = ? AND mode = ? ${betterThan}`
     )
       .bind(gameId, modeId, score)
       .first<{ count: number }>();
 
     await env.DB.prepare(
-      'INSERT INTO scores (game_id, mode, score, name, ip_hash, day, week, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO scores (game_id, mode, score, name, ip_hash, day, week, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
     )
-      .bind(
-        gameId,
-        modeId,
-        score,
-        name ?? 'anon',
-        hash,
-        utcDayKey(now),
-        utcWeekKey(now),
-        now,
-      )
+      .bind(gameId, modeId, score, name ?? 'anon', hash, utcDayKey(now), utcWeekKey(now), now)
       .run();
 
     return jsonResponse({ accepted: true, rank: (better?.count ?? 0) + 1 });

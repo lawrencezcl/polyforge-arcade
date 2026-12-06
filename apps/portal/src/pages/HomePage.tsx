@@ -11,8 +11,8 @@ export function HomePage() {
     <>
       <h1>Polyforge Arcade</h1>
       <p>
-        A collection of real-time 3D browser games: physics toys, racers, puzzles and daily-seed
-        challenges. Nothing to install, everything runs in the page.
+        A collection of real-time 3D browser games: physics toys, racers, puzzles and daily-seed challenges.
+        Nothing to install, everything runs in the page.
       </p>
       {catalog.length === 0 ? (
         <p>The catalog is being rebuilt. Games appear here as they are added.</p>

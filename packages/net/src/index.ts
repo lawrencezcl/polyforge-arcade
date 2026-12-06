@@ -16,7 +16,6 @@ import {
   ScoreAcceptedSchema,
   ScoreRejectedSchema,
   leaderboardSearchParams,
-  LIMITS,
 } from './protocol';
 
 export interface CreateNetOptions {

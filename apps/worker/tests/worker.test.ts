@@ -85,7 +85,7 @@ const postScore = (env: Env, body: unknown, ip = '203.0.113.9'): Promise<Respons
       body: typeof body === 'string' ? body : JSON.stringify(body),
     }),
     env,
-    NOW,
+    NOW
   );
 
 beforeEach(() => {
@@ -111,7 +111,11 @@ describe('GET /api/health', () => {
 
   it('answers OPTIONS with 204 and no CORS headers', async () => {
     const { env } = makeContext();
-    const response = await handleApi(new Request('https://madeplay.fun/api/scores', { method: 'OPTIONS' }), env, NOW);
+    const response = await handleApi(
+      new Request('https://madeplay.fun/api/scores', { method: 'OPTIONS' }),
+      env,
+      NOW
+    );
     expect(response.status).toBe(204);
     expect(response.headers.get('Allow')).toBeTruthy();
     expect(response.headers.get('Access-Control-Allow-Origin')).toBeNull();
@@ -156,14 +160,12 @@ describe('POST /api/scores validation', () => {
     expect(practice.status).toBe(400);
 
     expect(
-      (await postScore(env, { gameId: 'demo-golf', mode: 'daily-run', score: 1001, seed: SEED })).status,
+      (await postScore(env, { gameId: 'demo-golf', mode: 'daily-run', score: 1001, seed: SEED })).status
     ).toBe(400);
     expect(
-      (await postScore(env, { gameId: 'demo-golf', mode: 'daily-run', score: -5, seed: SEED })).status,
+      (await postScore(env, { gameId: 'demo-golf', mode: 'daily-run', score: -5, seed: SEED })).status
     ).toBe(400);
-    expect(
-      (await postScore(env, { gameId: 'down-hill', mode: 'race', score: 4 })).status,
-    ).toBe(400);
+    expect((await postScore(env, { gameId: 'down-hill', mode: 'race', score: 4 })).status).toBe(400);
   });
 
   it('requires the server-computed daily seed for seeded modes', async () => {
@@ -190,7 +192,7 @@ describe('POST /api/scores validation', () => {
       'hash',
       DAY,
       WEEK,
-      NOW - 1000,
+      NOW - 1000
     );
     const better = await postScore(env, { gameId: 'down-hill', mode: 'race', score: 30 });
     const worse = await postScore(env, { gameId: 'down-hill', mode: 'race', score: 100 });
@@ -209,8 +211,12 @@ describe('POST /api/scores validation', () => {
     expect(limited.headers.get('Retry-After')).toBeTruthy();
     // The window is per (IP hash, game): another IP on the same game, and the
     // same IP on another game, still have budget.
-    expect((await postScore(env, { gameId: 'down-hill', mode: 'race', score: 60 }, '198.51.100.7')).status).toBe(200);
-    expect((await postScore(env, { gameId: 'demo-golf', mode: 'daily-run', score: 10, seed: SEED })).status).toBe(200);
+    expect(
+      (await postScore(env, { gameId: 'down-hill', mode: 'race', score: 60 }, '198.51.100.7')).status
+    ).toBe(200);
+    expect(
+      (await postScore(env, { gameId: 'demo-golf', mode: 'daily-run', score: 10, seed: SEED })).status
+    ).toBe(200);
   });
 
   it('never stores the raw client IP', async () => {
@@ -288,7 +294,7 @@ describe('GET /api/leaderboard', () => {
     const { db, env } = makeContext();
     await seedBoard(db);
     const limited = await get(env, 'gameId=demo-golf&mode=daily-run&limit=2');
-    expect((((await limited.json()) as { entries: unknown[] }).entries).length).toBe(2);
+    expect(((await limited.json()) as { entries: unknown[] }).entries.length).toBe(2);
     expect((await get(env, 'gameId=demo-golf&mode=daily-run&limit=500')).status).toBe(200);
     expect((await get(env, 'gameId=demo-golf&mode=daily-run&limit=0')).status).toBe(400);
     expect((await get(env, 'gameId=demo-golf&mode=daily-run&limit=nope')).status).toBe(400);
@@ -307,7 +313,11 @@ describe('GET /api/leaderboard', () => {
 describe('GET /api/daily-seed', () => {
   it('returns the shared daily seed for today by default', async () => {
     const { env } = makeContext();
-    const response = await handleApi(new Request('https://madeplay.fun/api/daily-seed?gameId=demo-golf'), env, NOW);
+    const response = await handleApi(
+      new Request('https://madeplay.fun/api/daily-seed?gameId=demo-golf'),
+      env,
+      NOW
+    );
     expect(response.status).toBe(200);
     expect(response.headers.get('Cache-Control')).toContain('max-age=300');
     expect((await response.json()) as { gameId: string; date: string; seed: number }).toEqual({
@@ -322,7 +332,7 @@ describe('GET /api/daily-seed', () => {
     const ok = await handleApi(
       new Request('https://madeplay.fun/api/daily-seed?gameId=demo-golf&date=2026-12-05'),
       env,
-      NOW,
+      NOW
     );
     expect((await ok.json()) as { gameId: string; date: string; seed: number }).toEqual({
       gameId: 'demo-golf',
@@ -331,7 +341,8 @@ describe('GET /api/daily-seed', () => {
     });
     expect((await handleApi(new Request('https://madeplay.fun/api/daily-seed'), env, NOW)).status).toBe(400);
     expect(
-      (await handleApi(new Request('https://madeplay.fun/api/daily-seed?gameId=g&date=20261206'), env, NOW)).status,
+      (await handleApi(new Request('https://madeplay.fun/api/daily-seed?gameId=g&date=20261206'), env, NOW))
+        .status
     ).toBe(400);
   });
 });
@@ -340,10 +351,7 @@ describe('static assets and SPA fallback', () => {
   it('passes non-API requests through to the assets binding (worker.fetch)', async () => {
     const { assets, env } = makeContext();
     const worker = (await import('../src/index')).default;
-    const response = await worker.fetch(new Request('https://madeplay.fun/next/games'), env, {
-      waitUntil: () => {},
-      passThroughOnException: () => {},
-    } as unknown as ExecutionContext);
+    const response = await worker.fetch(new Request('https://madeplay.fun/next/games'), env);
     expect(response.status).toBe(200);
     expect(await response.text()).toBe('asset:/next/games');
     expect(assets.fetch).toHaveBeenCalledTimes(1);
@@ -363,13 +371,20 @@ describe('scheduled cleanup', () => {
       'INSERT INTO scores (game_id, mode, score, name, ip_hash, day, week, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)';
     db.run(insert, 'demo-golf', 'daily-run', 10, 'old', 'h', DAY, WEEK, NOW - 91 * 86_400_000);
     db.run(insert, 'demo-golf', 'daily-run', 20, 'fresh', 'h', DAY, WEEK, NOW - 86_400_000);
-    db.run('INSERT INTO rate_events (ip_hash, game_id, at) VALUES (?, ?, ?)', 'h', 'demo-golf', NOW - 3 * 3_600_000);
+    db.run(
+      'INSERT INTO rate_events (ip_hash, game_id, at) VALUES (?, ?, ?)',
+      'h',
+      'demo-golf',
+      NOW - 3 * 3_600_000
+    );
 
     await cleanupOldScores(db as unknown as Env['DB'], NOW);
 
     const names = (await db.prepare('SELECT name FROM scores').all<{ name: string }>()).results;
     expect(names).toEqual([{ name: 'fresh' }]);
-    const events = (await db.prepare('SELECT COUNT(*) AS n FROM rate_events').first<{ n: number }>()) ?? { n: -1 };
+    const events = (await db.prepare('SELECT COUNT(*) AS n FROM rate_events').first<{ n: number }>()) ?? {
+      n: -1,
+    };
     expect(events.n).toBe(0);
   });
 });

@@ -7,7 +7,7 @@
   "main": "../apps/worker/src/index.ts",
   "compatibility_date": "2026-11-01",
   "observability": {
-    "enabled": true
+    "enabled": true,
   },
   "assets": {
     // The repo-root dist/ produced by `pnpm build`: legacy site at /,
@@ -19,7 +19,7 @@
     // Only API calls invoke the Worker; everything else is served straight
     // from static assets (free, unmetered). The generated dist/_headers file
     // is honored for static responses.
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*"],
   },
   "d1_databases": [
     {
@@ -28,13 +28,13 @@
       // PLACEHOLDER — replace with the real id from `wrangler d1 create
       // polyforge-scores` before the first deploy (infra/README.md, step 2).
       "database_id": "00000000-0000-0000-0000-000000000000",
-      "migrations_dir": "migrations"
-    }
+      "migrations_dir": "migrations",
+    },
   ],
   // Nightly: prune scores older than 90 days and stale rate-limit events.
   "triggers": {
-    "crons": ["0 3 * * *"]
-  }
+    "crons": ["0 3 * * *"],
+  },
   // Secrets (set manually, never in this file):
   //   SALT  — HMAC key for IP hashing: `wrangler secret put SALT`
 }

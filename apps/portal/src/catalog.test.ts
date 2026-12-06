@@ -33,12 +33,13 @@ describe('resolveGameMeta', () => {
   const resolve = (file: string): string => files.get(file) ?? '';
 
   it('maps plain media file names to URLs', () => {
-    const meta = resolveGameMeta(makeMeta(), resolve);
+    const input = makeMeta();
+    const meta = resolveGameMeta(input, resolve);
     expect(meta.posterUrl).toBe('/next/assets/poster-abc.jpg');
     expect(meta.thumbnailUrl).toBe('/next/assets/thumb-def.jpg');
     expect(meta.screenshotUrls).toEqual(['/next/assets/shot-123.jpg']);
-    // The input is not mutated.
-    expect(meta.media.poster).toBe('poster.jpg');
+    // The input is not mutated (media stays plain file names).
+    expect(input.media.poster).toBe('poster.jpg');
   });
 
   it('falls back to the poster when no thumbnail exists', () => {

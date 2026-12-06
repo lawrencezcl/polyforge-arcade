@@ -20,7 +20,7 @@ export async function ipHash(env: Env, ip: string): Promise<string> {
     new TextEncoder().encode(env.SALT),
     { name: 'HMAC', hash: 'SHA-256' },
     false,
-    ['sign'],
+    ['sign']
   );
   const digest = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(ip));
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
@@ -34,9 +34,12 @@ export async function recordAttempt(
   db: Env['DB'],
   hash: string,
   gameId: string,
-  epochMs: number,
+  epochMs: number
 ): Promise<number> {
-  await db.prepare('INSERT INTO rate_events (ip_hash, game_id, at) VALUES (?, ?, ?)').bind(hash, gameId, epochMs).run();
+  await db
+    .prepare('INSERT INTO rate_events (ip_hash, game_id, at) VALUES (?, ?, ?)')
+    .bind(hash, gameId, epochMs)
+    .run();
   const row = await db
     .prepare('SELECT COUNT(*) AS attempts FROM rate_events WHERE ip_hash = ? AND game_id = ? AND at > ?')
     .bind(hash, gameId, epochMs - WINDOW_MS)

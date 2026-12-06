@@ -170,7 +170,7 @@ async function writeSiteFiles(gameSlugs) {
   await writeFile(
     path.join(PORTAL_DIST, 'manifest.webmanifest'),
     JSON.stringify(webmanifestFile(), null, 2) + '\n',
-    'utf8',
+    'utf8'
   );
 
   const brandPath = path.join(REPO_ROOT, 'tools/brand.svg');
@@ -226,8 +226,7 @@ async function measureBudgets(metas) {
   ]);
   const manifest = JSON.parse(manifestText);
   const engineFiles = new Set(findNamedChunkFiles(manifest, 'engine'));
-  const sumBrotli = (files) =>
-    files.reduce((total, file) => total + (sizes.get(file) ?? 0), 0);
+  const sumBrotli = (files) => files.reduce((total, file) => total + (sizes.get(file) ?? 0), 0);
 
   // First screen: the HTML shell + everything the entry chunk pulls in, with
   // the shared engine block excluded (it is its own budget).
@@ -242,7 +241,7 @@ async function measureBudgets(metas) {
   // Flagship first load: game chunk graph + engine block + that game's media.
   const media = mediaFilesByGame(manifest, metas);
   const flagship = [];
-  for (const { slug, meta } of metas.filter((entry) => entry.meta.status === 'flagship')) {
+  for (const { slug } of metas.filter(({ meta }) => meta.status === 'flagship')) {
     const files = new Set([
       ...collectManifestFiles(manifest, `games/${slug}/game.ts`),
       ...engineFiles,

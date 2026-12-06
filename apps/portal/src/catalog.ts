@@ -77,9 +77,7 @@ function buildCatalog(): GameMeta[] {
   }
   // Flagship first, then alphabetical: a stable, sensible default ordering.
   const statusRank = { flagship: 0, classic: 1, beta: 2 } as const;
-  return games.sort(
-    (a, b) => statusRank[a.status] - statusRank[b.status] || a.title.localeCompare(b.title),
-  );
+  return games.sort((a, b) => statusRank[a.status] - statusRank[b.status] || a.title.localeCompare(b.title));
 }
 
 /** All playable games, empty until any `games/<slug>/meta.ts` exists. */

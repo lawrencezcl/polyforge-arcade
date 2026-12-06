@@ -12,11 +12,11 @@ migrations/0001_scores.sql   scores + rate_events tables and indexes
 
 ## What runs where
 
-| Request                | Handled by                                            |
-| ---------------------- | ----------------------------------------------------- |
-| `/api/*`               | The Worker (`apps/worker`) — `run_worker_first`       |
-| everything else        | Workers Static Assets from `dist/` (free, unmetered)  |
-| unknown path           | SPA fallback: `dist/index.html` (legacy site today)   |
+| Request         | Handled by                                           |
+| --------------- | ---------------------------------------------------- |
+| `/api/*`        | The Worker (`apps/worker`) — `run_worker_first`      |
+| everything else | Workers Static Assets from `dist/` (free, unmetered) |
+| unknown path    | SPA fallback: `dist/index.html` (legacy site today)  |
 
 `dist/` is produced by `pnpm build`: legacy app at the root, new portal under
 `dist/next/`, prerendered game pages under `dist/next/game/<slug>/`. After the
@@ -41,34 +41,41 @@ Wrangler `dev --local` simulates D1 in `.wrangler/state`; the placeholder
 ## Steps you need to do by hand (first deploy)
 
 1. **Create the D1 database**
+
    ```sh
    pnpm dlx wrangler@4.171.0 d1 create polyforge-scores
    ```
+
    Paste the printed `database_id` into `infra/wrangler.jsonc`
    (replace the `00000000-…` placeholder), then apply the schema remotely:
+
    ```sh
    pnpm dlx wrangler@4.171.0 d1 migrations apply DB -c infra/wrangler.jsonc --remote
    ```
 
 2. **Create the Worker with your first deploy** (the secret command needs an
    existing Worker). From the repo root:
+
    ```sh
    pnpm dlx wrangler@4.171.0 deploy -c infra/wrangler.jsonc
    ```
+
    Then set the secret — it is the HMAC key for IP hashing in rate limiting;
    any long random string (e.g. `openssl rand -hex 32`):
+
    ```sh
    pnpm dlx wrangler@4.171.0 secret put SALT -c infra/wrangler.jsonc
    ```
+
    Never commit SALT. Locally it lives in `infra/.dev.vars` (gitignored).
 
 3. **Connect the GitHub repo to Workers Builds** (push-to-deploy + preview
-   URLs per branch). Dashboard → *Compute (Workers) → polyforge-arcade →
-   Settings → Build → Connect Git*. Build settings:
+   URLs per branch). Dashboard → _Compute (Workers) → polyforge-arcade →
+   Settings → Build → Connect Git_. Build settings:
    - install command: `pnpm install --frozen-lockfile`
    - deploy command: `pnpm build && pnpm dlx wrangler@4.171.0 deploy -c infra/wrangler.jsonc`
-   (Alternatively keep manual `deploy` from your machine; Workers Builds only
-   adds automation and preview URLs. Free tier: 3,000 build minutes/month.)
+     (Alternatively keep manual `deploy` from your machine; Workers Builds only
+     adds automation and preview URLs. Free tier: 3,000 build minutes/month.)
 
 4. **Verify the preview URL** that Workers Builds gives you
    (`<hash>.polyforge-arcade.workers.dev`):
@@ -80,8 +87,8 @@ Wrangler `dev --local` simulates D1 in `.wrangler/state`; the placeholder
 
 5. **Switch the domain** `madeplay.fun` from Pages to Workers (do this only
    after step 4 passes):
-   - Workers dashboard → polyforge-arcade → *Settings → Domains & Routes →
-     Add → Custom domain* → `madeplay.fun`. Cloudflare moves the hostname
+   - Workers dashboard → polyforge-arcade → _Settings → Domains & Routes →
+     Add → Custom domain_ → `madeplay.fun`. Cloudflare moves the hostname
      from the Pages project to the Worker (DNS is already on Cloudflare, so
      this is an internal re-point).
    - Then pause the Pages project (Pages project → Settings → disable
@@ -100,7 +107,7 @@ Wrangler `dev --local` simulates D1 in `.wrangler/state`; the placeholder
   project was paused, not deleted, the old deploy is intact.
 - **Code**: redeploy an earlier Git revision
   (`wrangler deploy` from that checkout, or Workers Builds rollback in
-  *Deployments → Rollback*).
+  _Deployments → Rollback_).
 - **Data**: D1 snapshots can be restored with
   `wrangler d1 time-travel restore <database>` (30-day window).
 

@@ -35,17 +35,24 @@ describe('createNet', () => {
   it('fetches the leaderboard with query parameters and validates entries', async () => {
     fetchMock.mockResolvedValue(
       jsonResponse({
-        entries: [{ rank: 1, name: 'anon', score: 42, mode: 'daily-run', achievedAt: '2026-12-06T00:00:00.000Z' }],
-      }),
+        entries: [
+          { rank: 1, name: 'anon', score: 42, mode: 'daily-run', achievedAt: '2026-12-06T00:00:00.000Z' },
+        ],
+      })
     );
     const net = createNet({ baseUrl: 'https://api.example.com' });
-    const entries = await net.leaderboard({ gameId: 'mini-golf', mode: 'daily-run', scope: 'daily', limit: 5 });
+    const entries = await net.leaderboard({
+      gameId: 'mini-golf',
+      mode: 'daily-run',
+      scope: 'daily',
+      limit: 5,
+    });
     expect(entries).toEqual([
       { rank: 1, name: 'anon', score: 42, mode: 'daily-run', achievedAt: '2026-12-06T00:00:00.000Z' },
     ]);
     expect(fetchMock).toHaveBeenCalledWith(
       'https://api.example.com/api/leaderboard?gameId=mini-golf&mode=daily-run&scope=daily&limit=5',
-      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
     );
   });
 
@@ -74,7 +81,7 @@ describe('createNet', () => {
       (_url: string, init?: RequestInit) =>
         new Promise<Response>((_resolve, reject) => {
           init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
-        }),
+        })
     );
     vi.stubGlobal('fetch', hanging);
     const impatient = createNet({ timeoutMs: 20 });
@@ -117,7 +124,7 @@ describe('createNet', () => {
     expect(await createNet().dailySeed('g', '2026-12-06')).toBe(123);
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/daily-seed?gameId=g&date=2026-12-06',
-      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
     );
 
     fetchMock.mockResolvedValue(jsonResponse({ gameId: 'g', date: '2026-12-06' }));

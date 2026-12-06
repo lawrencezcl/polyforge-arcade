@@ -153,7 +153,7 @@ export function renderHomeBody(games, base) {
   const items = games.map((game) => gameListItem(base, game)).join('');
   return staticChrome(
     base,
-    `<h1>Polyforge Arcade</h1><p>Real-time 3D browser games: physics toys, racers, puzzles and daily-seed challenges.</p><ul>${items}</ul>`,
+    `<h1>Polyforge Arcade</h1><p>Real-time 3D browser games: physics toys, racers, puzzles and daily-seed challenges.</p><ul>${items}</ul>`
   );
 }
 
@@ -169,7 +169,10 @@ export function renderGameBody(game, base) {
   const steps = game.howToPlay.map((step) => `<li>${escapeHtml(step)}</li>`).join('');
   const tips = (game.tips ?? []).map((tip) => `<li>${escapeHtml(tip)}</li>`).join('');
   const modes = game.modes
-    .map((mode) => `<li><strong>${escapeHtml(mode.name)}</strong>${mode.seeded ? ' · daily seed' : ''}${mode.leaderboard ? ' · leaderboard' : ''}</li>`)
+    .map(
+      (mode) =>
+        `<li><strong>${escapeHtml(mode.name)}</strong>${mode.seeded ? ' · daily seed' : ''}${mode.leaderboard ? ' · leaderboard' : ''}</li>`
+    )
     .join('');
   return staticChrome(
     base,
@@ -179,10 +182,12 @@ export function renderGameBody(game, base) {
       `<section aria-labelledby="about-heading"><h2 id="about-heading">About</h2><p>${escapeHtml(game.description)}</p></section>`,
       `<section aria-labelledby="how-heading"><h2 id="how-heading">How to play</h2><ol>${steps}</ol></section>`,
       `<section aria-labelledby="controls-heading"><h2 id="controls-heading">Controls</h2><ul>${controls}</ul></section>`,
-      tips ? `<section aria-labelledby="tips-heading"><h2 id="tips-heading">Tips</h2><ul>${tips}</ul></section>` : '',
+      tips
+        ? `<section aria-labelledby="tips-heading"><h2 id="tips-heading">Tips</h2><ul>${tips}</ul></section>`
+        : '',
       `<section aria-labelledby="modes-heading"><h2 id="modes-heading">Modes</h2><ul>${modes}</ul></section>`,
       '</article>',
-    ].join(''),
+    ].join('')
   );
 }
 
@@ -199,7 +204,7 @@ export function injectPage(template, { title, description, canonical, head, body
   html = html.replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(title)}</title>`);
   html = html.replace(
     /<meta\s+name="description"[^>]*>/i,
-    `<meta name="description" content="${escapeHtml(description)}" />`,
+    `<meta name="description" content="${escapeHtml(description)}" />`
   );
   const headTags = [
     `<link rel="canonical" href="${escapeHtml(canonical)}" />`,
@@ -281,8 +286,11 @@ export async function prerender({ distDir, siteUrl, base, gamesDir }) {
         'Real-time 3D browser games: physics toys, racers, puzzles and daily-seed challenges. Nothing to install.',
       canonical: absoluteUrl(siteUrl, base, ''),
       head: listHeadTags({ ...listHead, listName: 'All games' }),
-      body: renderHomeBody(metas.map((m) => m.meta), base),
-    }),
+      body: renderHomeBody(
+        metas.map((m) => m.meta),
+        base
+      ),
+    })
   );
 
   await emit(
@@ -292,8 +300,11 @@ export async function prerender({ distDir, siteUrl, base, gamesDir }) {
       description: `Browse every ${SITE_NAME} game: physics, racing, puzzle, builder, strategy and creative.`,
       canonical: absoluteUrl(siteUrl, base, 'games'),
       head: listHeadTags({ ...listHead, listName: 'All games' }),
-      body: renderGamesBody(metas.map((m) => m.meta), base),
-    }),
+      body: renderGamesBody(
+        metas.map((m) => m.meta),
+        base
+      ),
+    })
   );
 
   for (const { slug, meta } of metas) {
@@ -317,7 +328,7 @@ export async function prerender({ distDir, siteUrl, base, gamesDir }) {
           iconUrl,
         }),
         body: renderGameBody(meta, base),
-      }),
+      })
     );
   }
 

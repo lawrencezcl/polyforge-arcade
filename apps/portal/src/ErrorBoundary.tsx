@@ -22,7 +22,6 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   }
 
   override componentDidCatch(error: unknown, info: ErrorInfo): void {
-    // eslint-disable-next-line no-console -- the only place crashes surface in production
     console.error('[portal] render error', error, info.componentStack);
   }
 

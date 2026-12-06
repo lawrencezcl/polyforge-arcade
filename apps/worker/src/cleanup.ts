@@ -15,5 +15,8 @@ const RATE_EVENT_RETENTION_MS = 2 * 60 * 60 * 1000;
 export async function cleanupOldScores(db: Env['DB'], now: number): Promise<void> {
   const scoreCutoff = now - SCORE_RETENTION_DAYS * 24 * 60 * 60 * 1000;
   await db.prepare('DELETE FROM scores WHERE created_at < ?').bind(scoreCutoff).run();
-  await db.prepare('DELETE FROM rate_events WHERE at < ?').bind(now - RATE_EVENT_RETENTION_MS).run();
+  await db
+    .prepare('DELETE FROM rate_events WHERE at < ?')
+    .bind(now - RATE_EVENT_RETENTION_MS)
+    .run();
 }
