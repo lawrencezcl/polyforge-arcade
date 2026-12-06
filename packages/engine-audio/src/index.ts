@@ -12,6 +12,8 @@
  * suspended) and become audible at the first gesture.
  */
 import type { AudioLoop, AudioService, AudioBusName } from '@polyforge/game-sdk';
+import { startAmbient, moodOf } from './ambient';
+import type { AmbientHandle } from './ambient';
 import { createNoiseBuffer, loopBedRecipe, oneShotRecipe, synthFamily } from './families';
 import type { SynthEnv } from './families';
 
@@ -63,6 +65,8 @@ export function createAudio(options?: { storage?: StorageLike }): AudioService {
   const lastShotAt = new Map<string, number>();
   const loopVoices: LoopInternals[] = [];
   let deck: MusicDeck | null = null;
+  /** Procedural fallback while the matching sample is missing. */
+  let ambient: AmbientHandle | null = null;
   let deckKey: string | null = null;
   let activeVoices = 0;
 
@@ -288,26 +292,41 @@ export function createAudio(options?: { storage?: StorageLike }): AudioService {
       if (!context) return;
       if (key === null) {
         if (deck) fadeOutDeck(deck, opts?.fadeSeconds ?? DEFAULT_MUSIC_FADE_S);
+        ambient?.stop(opts?.fadeSeconds ?? DEFAULT_MUSIC_FADE_S);
+        ambient = null;
         deck = null;
         deckKey = null;
         return;
       }
       if (key === deckKey) return; // already playing it
-      const buffer = samples.get(key);
-      if (!buffer) return; // music ships as assets; no synth fallback
       const fade = Math.max(0.01, opts?.fadeSeconds ?? DEFAULT_MUSIC_FADE_S);
       const now = context.currentTime;
       if (deck) fadeOutDeck(deck, fade);
-      const source = context.createBufferSource();
-      source.buffer = buffer;
-      source.loop = true;
-      const gain = context.createGain();
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(clamp01(opts?.volume ?? 1) ** 2, now + fade);
-      source.connect(gain);
-      gain.connect(musicGain as GainNode);
-      source.start(now);
-      deck = { source, gain };
+      ambient?.stop(fade);
+      ambient = null;
+      const buffer = samples.get(key);
+      if (buffer) {
+        const source = context.createBufferSource();
+        source.buffer = buffer;
+        source.loop = true;
+        const gain = context.createGain();
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(clamp01(opts?.volume ?? 1) ** 2, now + fade);
+        source.connect(gain);
+        gain.connect(musicGain as GainNode);
+        source.start(now);
+        deck = { source, gain };
+      } else {
+        // No sample yet: keep the game company with a synthesised ambient bed
+        // until real assets land. Same fade semantics as the sample deck.
+        ambient = startAmbient(context, {
+          destination: musicGain as GainNode,
+          fadeSeconds: fade,
+          volume: clamp01(opts?.volume ?? 1) ** 2,
+          mood: moodOf(key),
+        });
+        deck = null;
+      }
       deckKey = key;
     },
 
@@ -404,6 +423,8 @@ export function createAudio(options?: { storage?: StorageLike }): AudioService {
         deck = null;
       }
       deckKey = null;
+      ambient?.stop(0.01);
+      ambient = null;
       samples.clear();
       lastShotAt.clear();
       activeVoices = 0;

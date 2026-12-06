@@ -72,6 +72,32 @@ cross-fades (default 1.5 s) between loaded tracks; `music(null)` fades out;
 calling `music` with the current key does not restart it. Loop beds work the
 same: a loaded `loop('rolling')` sample replaces the synth bed.
 
+## Ambient music fallback (no sample yet)
+
+While a game has **no music asset** under the key it asks for, `music(key)`
+plays a quiet, procedurally generated ambient bed instead of silence. It is a
+placeholder by design — as soon as a sample is loaded under the same key, the
+sample takes priority and the synth bed is never used.
+
+- **Mood by key tokens** (split like the sfx families): `calm`, `meadow`,
+  `garden`, `golf` → warm C-major I–vi–IV–V (8 s per chord, detuned
+  sine/triangle pads through a ~850 Hz low-pass with a very slow LFO);
+  `night`, `neon`, `city`, `race` → A-minor progression with a softly pulsing
+  bass; `menu`, `lobby`, `title` → a neutral C drone; anything else falls back
+  to the warm mood.
+- **Texture**: three sustained pad voices that glide between chords, a felt
+  bass, and a sparse pentatonic pluck (one every few seconds, through a
+  feedback delay) — deliberately sparse; silence is part of the arrangement.
+- **Level**: the bed runs at ~0.25 gain so, after the music bus's v² curve, it
+  sits well behind the sound effects. `music(key, { volume })` scales it.
+- **Cost**: one fixed graph (5 oscillator voices + filter + delay), built once
+  per `music()` call. A scheduler advances the chords roughly once a second
+  against `ctx.currentTime` (nothing is allocated per frame); `music(null)`,
+  switching keys and `dispose()` fade it out, stop every voice and clear the
+  timer.
+- Fade/stop semantics are identical to the sample deck: cross-fades use the
+  same `fadeSeconds`, same-key calls never restart, `music(null)` fades out.
+
 ## Bus graph and limiter
 
 ```

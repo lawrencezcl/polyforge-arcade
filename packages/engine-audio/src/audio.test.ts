@@ -40,8 +40,13 @@ class FakeNode {
   ) {
     this.kind = kind;
   }
-  connect(target: FakeNode): FakeNode {
-    this.context.connections.push([this, target]);
+  paramConnections: FakeParam[] = [];
+  connect(target: FakeNode | FakeParam): FakeNode | FakeParam {
+    if (target instanceof FakeParam) {
+      this.paramConnections.push(target);
+      return target;
+    }
+    this.context?.connections.push([this, target]);
     this.connections.push(target);
     return target;
   }
@@ -134,6 +139,10 @@ class FakeAudioContext {
   }
   createBiquadFilter(): FakeNode {
     return this.make('BiquadFilter', { frequency: new FakeParam(), Q: new FakeParam() });
+  }
+  createDelay(maxDelayTime = 1): FakeNode {
+    void maxDelayTime;
+    return this.make('Delay', { delayTime: new FakeParam() });
   }
   createBufferSource(): FakeBufferSource {
     const node = new FakeBufferSourceNode(this);
@@ -423,11 +432,13 @@ describe('createAudio', () => {
     expect(fake.byKind('BufferSource').length).toBe(before + 2);
   });
 
-  it('ignores music for keys that have no sample', async () => {
+  it('falls back to a synth bed for keys that have no sample', async () => {
     const audio = await loadTwo();
     const before = fake.byKind('BufferSource').length;
-    audio.music('missing-track');
+    audio.music('missing-track'); // no deck source, but the ambient bed plays
     expect(fake.byKind('BufferSource').length).toBe(before);
+    expect(fake.byKind('Oscillator').length).toBeGreaterThan(0);
+    audio.music(null); // stop the bed (clears its scheduler)
   });
 
   it('drops music requests before unlock', async () => {
@@ -562,6 +573,120 @@ describe('createAudio', () => {
     const audio = createAudio({ storage: throwing });
     expect(() => audio.setVolume('master', 0.3)).not.toThrow();
     expect(audio.getVolume('master')).toBe(0.3);
+  });
+
+  // --- ambient music fallback ----------------------------------------------------
+
+  describe('createAudio ambient music fallback', () => {
+    const midiToHz = (note: number): number => 440 * Math.pow(2, (note - 69) / 12);
+
+    it('synthesises an ambient bed when the key has no sample', () => {
+      const audio = createAudio();
+      audio.unlock();
+      const oscsBefore = fake.byKind('Oscillator').length;
+      const filtersBefore = fake.byKind('BiquadFilter').length;
+      audio.music('golf_daily', { fadeSeconds: 2 });
+      // pad x3 + bass + pluck + filter LFO; one shared low-pass; a pluck delay.
+      expect(fake.byKind('Oscillator').length).toBe(oscsBefore + 6);
+      expect(fake.byKind('BiquadFilter').length).toBe(filtersBefore + 1);
+      expect(fake.byKind('Delay').length).toBe(1);
+      // The bed's own gain fades in to the quiet wallpaper level (0.25 * v²).
+      const gains = fake.byKind('Gain');
+      const out = gains[3] as FakeNode; // after master/sfx/music
+      const ramps = (out.params['gain'] as FakeParam).callsTo('linearRampToValueAtTime');
+      expect(ramps[0]?.args[0]).toBeCloseTo(0.25, 5);
+      expect(ramps[0]?.args[1]).toBe(2);
+      audio.music(null); // clear the scheduler
+    });
+
+    it('scales the bed with the requested volume', () => {
+      const audio = createAudio();
+      audio.unlock();
+      audio.music('menu_theme', { volume: 0.5 });
+      const out = fake.byKind('Gain')[3] as FakeNode;
+      const ramps = (out.params['gain'] as FakeParam).callsTo('linearRampToValueAtTime');
+      expect(ramps[0]?.args[0]).toBeCloseTo(0.25 * 0.25, 5);
+      audio.music(null);
+    });
+
+    it('picks the mood from the key tokens (warm vs dark)', () => {
+      const audio = createAudio();
+      audio.unlock();
+      const before = fake.byKind('Oscillator').length;
+      audio.music('golf_daily'); // warm: C-major opening, C bass
+      const warmPad = fake.byKind('Oscillator')[before + 1] as unknown as FakeOscillator;
+      const warmBass = fake.byKind('Oscillator')[before + 4] as unknown as FakeOscillator;
+      expect(warmPad.frequency.callsTo('setTargetAtTime')[0]?.args[0]).toBeCloseTo(midiToHz(60), 1);
+      expect(warmBass.frequency.callsTo('setTargetAtTime')[0]?.args[0]).toBeCloseTo(midiToHz(36), 1);
+      audio.music(null);
+
+      const beforeDark = fake.byKind('Oscillator').length;
+      audio.unlock();
+      audio.music('night_race'); // dark: A-minor opening, A bass, pulsing
+      const darkPad = fake.byKind('Oscillator')[beforeDark + 1] as unknown as FakeOscillator;
+      const darkBass = fake.byKind('Oscillator')[beforeDark + 4] as unknown as FakeOscillator;
+      expect(darkPad.frequency.callsTo('setTargetAtTime')[0]?.args[0]).toBeCloseTo(midiToHz(57), 1);
+      expect(darkBass.frequency.callsTo('setTargetAtTime')[0]?.args[0]).toBeCloseTo(midiToHz(33), 1);
+      // The dark mood routes a slow LFO into the bass gain for the pulse.
+      expect(fake.byKind('Gain').some((g) => g.paramConnections.length > 0)).toBe(true);
+      audio.music(null);
+    });
+
+    it('cross-fades between beds and does not restart the same one', () => {
+      const audio = createAudio();
+      audio.unlock();
+      audio.music('golf_daily');
+      const afterFirst = fake.byKind('Oscillator').length;
+      audio.music('golf_daily');
+      expect(fake.byKind('Oscillator').length).toBe(afterFirst); // same key → untouched
+      audio.music('night_city');
+      expect(fake.byKind('Oscillator').length).toBeGreaterThan(afterFirst); // new bed built
+      // The first bed fades out over the default 1.5 s.
+      const firstOut = fake.byKind('Gain')[3] as FakeNode;
+      const ramps = (firstOut.params['gain'] as FakeParam).callsTo('linearRampToValueAtTime');
+      expect(ramps[ramps.length - 1]?.args).toEqual([0, 1.5]);
+      audio.music(null);
+    });
+
+    it('music(null) stops the bed and clears the scheduler timer', async () => {
+      vi.useFakeTimers();
+      const audio = createAudio();
+      audio.unlock();
+      audio.music('menu_theme');
+      expect(vi.getTimerCount()).toBe(1); // the scheduler interval
+      audio.music(null);
+      // Only the one-shot disconnect cleanup remains; let it run.
+      vi.advanceTimersByTime(2000);
+      expect(vi.getTimerCount()).toBe(0);
+      // All bed voices were told to stop.
+      const oscs = fake.byKind('Oscillator');
+      const stopped = oscs.filter((o) => (o as unknown as FakeBufferSource).stopped.length > 0);
+      expect(stopped.length).toBe(oscs.length);
+    });
+
+    it('dispose stops the bed and clears the scheduler timer', async () => {
+      vi.useFakeTimers();
+      const audio = createAudio();
+      audio.unlock();
+      audio.music('menu_theme');
+      expect(vi.getTimerCount()).toBe(1); // the scheduler interval
+      audio.dispose();
+      // Only the one-shot disconnect cleanup remains; let it run.
+      vi.advanceTimersByTime(1500);
+      expect(vi.getTimerCount()).toBe(0);
+      expect(fake.closeCalls).toBe(1);
+    });
+
+    it('uses the loaded sample instead of the synth bed', async () => {
+      const audio = createAudio();
+      await audio.loadAudio('theme', new ArrayBuffer(8));
+      audio.unlock();
+      const oscsBefore = fake.byKind('Oscillator').length;
+      audio.music('theme');
+      expect(fake.byKind('BufferSource').length).toBeGreaterThan(1); // unlock blip + deck
+      expect(fake.byKind('Oscillator').length).toBe(oscsBefore); // no bed
+      audio.music(null);
+    });
   });
 
   // --- dispose -------------------------------------------------------------------
