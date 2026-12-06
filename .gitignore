@@ -17,3 +17,4 @@ blob-report/
 .mimosa/
 *.tsbuildinfo
 apps/worker/src/catalog.gen.json
+.dev.vars

@@ -1,0 +1,41 @@
+// Polyforge Arcade — Workers configuration.
+// Local verification only from this repo: `pnpm dlx wrangler@4.171.0 dev -c infra/wrangler.jsonc --local`
+// Never run `deploy` from an agent workspace. See infra/README.md for the
+// manual Cloudflare steps (D1 id, SALT secret, Git integration, domain switch).
+{
+  "name": "polyforge-arcade",
+  "main": "../apps/worker/src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "observability": {
+    "enabled": true
+  },
+  "assets": {
+    // The repo-root dist/ produced by `pnpm build`: legacy site at /,
+    // new portal at /next/, prerendered game pages under dist/next/game/.
+    "directory": "../dist",
+    // Unknown paths fall back to the SPA (legacy index.html today; the new
+    // portal's index.html after the switch).
+    "not_found_handling": "single-page-application",
+    // Only API calls invoke the Worker; everything else is served straight
+    // from static assets (free, unmetered).
+    "run_worker_first": ["/api/*"],
+    // _headers / _redirects handling for the generated dist/_headers.
+    "serve_directly": true
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "polyforge-scores",
+      // PLACEHOLDER — replace with the real id from `wrangler d1 create
+      // polyforge-scores` before the first deploy (infra/README.md, step 2).
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // Nightly: prune scores older than 90 days and stale rate-limit events.
+  "triggers": {
+    "crons": ["0 3 * * *"]
+  }
+  // Secrets (set manually, never in this file):
+  //   SALT  — HMAC key for IP hashing: `wrangler secret put SALT`
+}

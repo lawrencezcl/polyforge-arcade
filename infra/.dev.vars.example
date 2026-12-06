@@ -1,0 +1,3 @@
+# Local-only secrets for `wrangler dev --local` (copy this file to .dev.vars).
+# NEVER deploy or commit real values.
+SALT=local-dev-salt-change-me
