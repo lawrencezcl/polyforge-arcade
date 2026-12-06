@@ -242,6 +242,7 @@ describe('mountGame — mount sequence (§3.1)', () => {
   });
 
   it('fails the mount when physics: true but no factory exists', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
     const handle = await mountGame(makeDef({ physics: true }), makeServices(), mountOptions());
     expect(handle.phase.get()).toBe('error');
     expect(handle.error.get()?.message).toMatch(/physics/);
@@ -249,6 +250,7 @@ describe('mountGame — mount sequence (§3.1)', () => {
   });
 
   it('fails the mount when the physics factory rejects', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
     const handle = await mountGame(
       makeDef({ physics: true }),
       makeServices({
