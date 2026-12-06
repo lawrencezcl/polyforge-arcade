@@ -1,0 +1,62 @@
+.pf-progress {
+  display: grid;
+  gap: var(--pf-s-2);
+}
+
+.pf-progress__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--pf-s-3);
+}
+
+.pf-progress__label {
+  font-size: var(--pf-fs-sm);
+  font-weight: 700;
+  color: var(--pf-text-2);
+}
+
+.pf-progress__percent {
+  font-size: var(--pf-fs-sm);
+  color: var(--pf-text-3);
+}
+
+.pf-progress__track {
+  position: relative;
+  background: var(--pf-surface-2);
+  border: 1px solid var(--pf-line);
+  border-radius: var(--pf-r-full);
+  overflow: hidden;
+  box-shadow: var(--pf-highlight);
+}
+
+.pf-progress--md .pf-progress__track {
+  height: 10px;
+}
+
+.pf-progress--sm .pf-progress__track {
+  height: 6px;
+}
+
+.pf-progress__fill {
+  position: absolute;
+  inset: 0;
+  background: var(--pf-progress-color, var(--pf-accent));
+  border-radius: inherit;
+  transform-origin: left center;
+  transition: transform 180ms var(--pf-ease);
+}
+
+.pf-progress__track--indeterminate .pf-progress__fill {
+  width: 36%;
+  animation: pf-progress-slide 1.2s var(--pf-ease) infinite;
+}
+
+@keyframes pf-progress-slide {
+  from {
+    transform: translateX(-110%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}

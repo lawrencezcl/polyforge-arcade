@@ -1,0 +1,83 @@
+.pf-modal {
+  position: fixed;
+  inset: 0;
+  z-index: var(--pf-z-modal);
+  display: grid;
+  place-items: center;
+  padding: var(--pf-s-5);
+}
+
+.pf-modal__backdrop {
+  position: absolute;
+  inset: 0;
+  background: var(--pf-scrim);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  animation: pf-modal-fade var(--pf-t-med) var(--pf-ease);
+}
+
+.pf-modal__panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  max-height: min(86vh, 820px);
+  width: 100%;
+  background: var(--pf-surface);
+  border: 1px solid var(--pf-line-strong);
+  border-radius: var(--pf-r-lg);
+  box-shadow: var(--pf-highlight), var(--pf-shadow-lg);
+  animation: pf-modal-pop var(--pf-t-med) var(--pf-ease);
+  overflow: hidden;
+}
+
+.pf-modal__panel--sm {
+  max-width: 420px;
+}
+
+.pf-modal__panel--md {
+  max-width: 560px;
+}
+
+.pf-modal__panel--lg {
+  max-width: 720px;
+}
+
+.pf-modal__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pf-s-4);
+  padding: var(--pf-s-5) var(--pf-s-6) var(--pf-s-4);
+  border-bottom: 1px solid var(--pf-line);
+}
+
+.pf-modal__title {
+  font-size: var(--pf-fs-xl);
+  font-weight: 660;
+}
+
+.pf-modal__body {
+  padding: var(--pf-s-5) var(--pf-s-6);
+  overflow-y: auto;
+}
+
+.pf-modal__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--pf-s-3);
+  padding: var(--pf-s-4) var(--pf-s-6) var(--pf-s-5);
+  border-top: 1px solid var(--pf-line);
+}
+
+@keyframes pf-modal-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes pf-modal-pop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+}

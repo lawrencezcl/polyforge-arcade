@@ -1,0 +1,55 @@
+.pf-segmented {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 2px;
+  padding: 3px;
+  background: var(--pf-surface-2);
+  border: 1px solid var(--pf-line);
+  border-radius: var(--pf-r-md);
+  box-shadow: var(--pf-highlight);
+}
+
+.pf-segmented__item {
+  flex: 1 1 0;
+  min-width: 44px;
+  border-radius: calc(var(--pf-r-md) - 4px);
+  font-family: var(--pf-font-display);
+  font-weight: 600;
+  color: var(--pf-text-2);
+  white-space: nowrap;
+  transition: background var(--pf-t-fast) var(--pf-ease), color var(--pf-t-fast) var(--pf-ease);
+}
+
+.pf-segmented--sm .pf-segmented__item {
+  min-height: 34px;
+  padding: 0 var(--pf-s-3);
+  font-size: var(--pf-fs-sm);
+}
+
+.pf-segmented--md .pf-segmented__item {
+  min-height: 40px;
+  padding: 0 var(--pf-s-4);
+  font-size: var(--pf-fs-sm);
+}
+
+.pf-segmented--lg .pf-segmented__item {
+  min-height: 44px;
+  padding: 0 var(--pf-s-5);
+  font-size: var(--pf-fs-md);
+}
+
+.pf-segmented__item:hover:not(:disabled):not(.pf-segmented__item--active) {
+  color: var(--pf-text);
+  background: var(--pf-surface-3);
+}
+
+.pf-segmented__item--active {
+  background: var(--pf-surface);
+  color: var(--pf-text);
+  box-shadow: var(--pf-highlight), var(--pf-shadow-sm);
+}
+
+.pf-segmented__item:disabled {
+  cursor: default;
+  opacity: 0.5;
+}

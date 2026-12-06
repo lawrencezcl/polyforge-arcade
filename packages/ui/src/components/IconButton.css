@@ -1,0 +1,26 @@
+.pf-icon-btn {
+  padding: 0;
+  flex: none;
+}
+
+.pf-icon-btn--sm {
+  width: 44px;
+}
+
+.pf-icon-btn--md {
+  width: 48px;
+}
+
+.pf-icon-btn--lg {
+  width: 56px;
+}
+
+.pf-icon-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
+.pf-icon-btn--lg svg {
+  width: 22px;
+  height: 22px;
+}
