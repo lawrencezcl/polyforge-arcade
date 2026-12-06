@@ -120,7 +120,7 @@ export function createSaveStore<T>(schema: SaveSchema, options: SaveStoreOptions
 
   const readPersisted = (): T => {
     const fallback = schema.defaults() as T;
-    let raw: string | null = null;
+    let raw: string | null;
     try {
       raw = storage.get(storageKey);
     } catch {
