@@ -597,6 +597,96 @@ describe('mountGame — finish, pause, actions (§3.4)', () => {
     await handle.dispose();
   });
 
+  it('backfills the rank as a new outcome object, using the board size from the reply', async () => {
+    const captured: { ctx: GameContext | null } = { ctx: null };
+    const handle = await mountGame(
+      makeDef({
+        meta: makeMeta({ id: 'lb-game', modes: [{ id: 'ranked', name: 'Ranked', leaderboard: true }] }),
+        create: (ctx) => {
+          captured.ctx = ctx;
+          return recorderGame();
+        },
+      }),
+      makeServices({
+        net: {
+          online: true,
+          submitScore: async () => ({ accepted: true, rank: 3, of: 120 }),
+          leaderboard: async () => [],
+          dailySeed: async () => null,
+        },
+      }),
+      mountOptions({ countdownSeconds: 0 })
+    );
+    handle.start({});
+    const seen: unknown[] = [];
+    handle.outcome.subscribe((value) => {
+      if (value) seen.push(value);
+    });
+    const result = { kind: 'complete' as const, title: 'Done', score: 9 };
+    captured.ctx?.finish(result);
+    await flush();
+    expect(handle.outcome.get()?.rank).toEqual({ position: 3, of: 120 });
+    // The game's own object stays untouched and subscribers saw a second snapshot.
+    expect(result).not.toHaveProperty('rank');
+    expect(seen).toHaveLength(2);
+    expect(seen[1]).not.toBe(seen[0]);
+    await handle.dispose();
+  });
+
+  it('does not submit a pass-and-play run to the leaderboard', async () => {
+    const submitScore = vi.fn(async () => ({ accepted: true as const }));
+    const captured: { ctx: GameContext | null } = { ctx: null };
+    const handle = await mountGame(
+      makeDef({
+        meta: makeMeta({ id: 'lb-game', modes: [{ id: 'ranked', name: 'Ranked', leaderboard: true }] }),
+        create: (ctx) => {
+          captured.ctx = ctx;
+          return recorderGame();
+        },
+      }),
+      makeServices({
+        net: { online: true, submitScore, leaderboard: async () => [], dailySeed: async () => null },
+      }),
+      mountOptions({ countdownSeconds: 0 })
+    );
+    handle.start({ players: 2 });
+    captured.ctx?.finish({ kind: 'complete', title: 'Done', score: 30 });
+    await flush();
+    expect(submitScore).not.toHaveBeenCalled();
+    await handle.dispose();
+  });
+
+  it('drops HUD snapshots that did not change and forwards the ones that did', async () => {
+    const captured: { ctx: GameContext | null } = { ctx: null };
+    const handle = await mountGame(
+      makeDef({
+        create: (ctx) => {
+          captured.ctx = ctx;
+          return recorderGame();
+        },
+      }),
+      makeServices(),
+      mountOptions({ countdownSeconds: 0 })
+    );
+    handle.start({});
+    let notifications = 0;
+    const unsubscribe = handle.hud.subscribe(() => {
+      notifications += 1;
+    });
+    const ctx = captured.ctx as GameContext;
+    ctx.setHud({ score: 1, metrics: [{ label: 'Hole', value: '3/9' }], toasts: [] });
+    // Same values in a fresh object, and the same again without the empty array.
+    ctx.setHud({ score: 1, metrics: [{ label: 'Hole', value: '3/9' }], toasts: [] });
+    ctx.setHud({ score: 1, metrics: [{ label: 'Hole', value: '3/9' }] });
+    ctx.setHud({ score: 2, metrics: [{ label: 'Hole', value: '3/9' }], toasts: [] });
+    ctx.setHud({ score: 2, metrics: [{ label: 'Hole', value: '4/9' }], toasts: [] });
+    ctx.setHud({ score: 2, metrics: [{ label: 'Hole', value: '4/9' }], toasts: [{ id: 't', text: 'hi' }] });
+    expect(notifications).toBe(4);
+    expect(handle.hud.get().score).toBe(2);
+    unsubscribe();
+    await handle.dispose();
+  });
+
   it('while running every action id goes to the game', async () => {
     const game = recorderGame();
     const handle = await mountGame(
@@ -659,6 +749,31 @@ describe('mountGame — finish, pause, actions (§3.4)', () => {
     expect(handle.phase.get()).toBe('running');
     expect(game.resumed).toBe(1);
     expect(events).toEqual(expect.arrayContaining(['pause', 'resume']));
+    await handle.dispose();
+  });
+
+  it('resuming a run paused during the countdown finishes the countdown first', async () => {
+    const game = recorderGame();
+    const handle = await mountGame(
+      makeDef({ create: () => game }),
+      makeServices(),
+      mountOptions({ countdownSeconds: 1 })
+    );
+    handle.start({});
+    pump(3); // frame 1 has dt 0; frames 2 and 3 tick the countdown
+    expect(handle.phase.get()).toBe('countdown');
+    const remaining = handle.countdown.get().remaining;
+    expect(remaining).toBeGreaterThan(0.5);
+    handle.pause();
+    expect(handle.phase.get()).toBe('paused');
+    handle.resume();
+    expect(handle.phase.get()).toBe('countdown');
+    expect(handle.countdown.get().remaining).toBe(remaining);
+    pump(2);
+    expect(game.steps).toBe(0); // nothing simulates until the rest of the countdown elapsed
+    pump(90); // 1.5 s
+    expect(handle.phase.get()).toBe('running');
+    expect(game.steps).toBeGreaterThan(0);
     await handle.dispose();
   });
 

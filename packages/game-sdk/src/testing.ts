@@ -222,7 +222,9 @@ export function createMockAudio(): MockAudio {
       muted = value;
     },
     isMuted: () => muted,
-    loadAudio: async () => undefined,
+    // No AudioContext exists in tests: hand back a stand-in with the decoded shape.
+    loadAudio: async () =>
+      ({ duration: 0, length: 0, numberOfChannels: 1, sampleRate: 44100 }) as unknown as AudioBuffer,
     unlock: () => undefined,
     dispose: () => undefined,
   };
@@ -422,6 +424,7 @@ function emptyAssets(): AssetStore {
     texture: missing,
     audio: () => null,
     json: missing,
+    binary: () => null,
     has: () => false,
   };
 }

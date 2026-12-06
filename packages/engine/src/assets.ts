@@ -100,6 +100,7 @@ export function createAssetLoader(options: AssetLoaderOptions = {}): AssetLoader
 
     const models = new Map<string, THREE.Object3D>();
     const textures = new Map<string, THREE.Texture>();
+    const audios = new Map<string, AudioBuffer>();
     const jsons = new Map<string, unknown>();
     const binaries = new Map<string, ArrayBuffer>();
 
@@ -132,7 +133,8 @@ export function createAssetLoader(options: AssetLoaderOptions = {}): AssetLoader
             const response = await fetch(entry.url);
             if (!response.ok) throw new Error(`HTTP ${response.status} ${response.statusText}`);
             const buffer = await response.arrayBuffer();
-            await audio.loadAudio(entry.key, buffer);
+            // The decoded sample comes back so `store.audio(key)` can serve it.
+            audios.set(entry.key, await audio.loadAudio(entry.key, buffer));
             break;
           }
           case 'json': {
@@ -187,13 +189,15 @@ export function createAssetLoader(options: AssetLoaderOptions = {}): AssetLoader
         if (!texture) throw missing(key);
         return texture;
       },
-      audio: () => null,
+      audio: (key) => audios.get(key) ?? null,
       json: <T>(key: string) => {
         const value = jsons.get(key);
         if (value === undefined) throw missing(key);
         return value as T;
       },
-      has: (key) => models.has(key) || textures.has(key) || jsons.has(key) || binaries.has(key),
+      binary: (key) => binaries.get(key) ?? null,
+      has: (key) =>
+        models.has(key) || textures.has(key) || audios.has(key) || jsons.has(key) || binaries.has(key),
     };
   };
 

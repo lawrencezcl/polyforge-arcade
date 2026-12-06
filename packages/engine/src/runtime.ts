@@ -125,6 +125,9 @@ export function mountGame(
     },
     device: detectDevice(),
     setHud: (state) => {
+      // Games push a snapshot most steps; skipping unchanged ones keeps React
+      // subscribers from re-rendering 60 times a second for nothing.
+      if (!hudChanged(hud.get(), state)) return;
       hud.set(state);
     },
     emit: (name, data) => {
@@ -257,26 +260,33 @@ export function mountGame(
     emit('run_end', { kind: result.kind, score: result.score });
 
     const modeMeta = def.meta.modes.find((mode) => mode.id === currentMode);
-    if (modeMeta?.leaderboard && services.net.online) {
+    // Pass-and-play runs have no single owner of the score; only solo runs rank.
+    const solo = (lastStartOptions.players ?? 1) === 1;
+    if (modeMeta?.leaderboard && solo && services.net.online) {
       services.net
         .submitScore({ gameId, mode: currentMode, score: result.score, seed: lastSeed })
         .then((reply) => {
           // Ignore stale answers and rejections: the run is over either way.
           if (outcome.get() !== result) return;
           if (reply.accepted && typeof reply.rank === 'number') {
-            // The current NetApi payload carries only the position; `of`
-            // mirrors it until the contract grows a total-entry field.
-            result.rank = { position: reply.rank, of: Math.max(reply.rank, 1) };
-            outcome.set(result);
+            // A new object, not a mutation: store subscribers compare by reference.
+            outcome.set({
+              ...result,
+              rank: { position: reply.rank, of: reply.of ?? reply.rank },
+            });
           }
         })
         .catch(() => undefined);
     }
   };
 
+  let pausedFromCountdown = false;
+
   const pause = (): void => {
     if (!game || disposed) return;
-    if (phase.get() !== 'running' && phase.get() !== 'countdown') return;
+    const currentPhase = phase.get();
+    if (currentPhase !== 'running' && currentPhase !== 'countdown') return;
+    pausedFromCountdown = currentPhase === 'countdown';
     phase.set('paused');
     game.pause();
     emit('pause');
@@ -285,7 +295,9 @@ export function mountGame(
   const resume = (): void => {
     if (!game || disposed) return;
     if (phase.get() !== 'paused') return;
-    phase.set('running');
+    // Pausing during the countdown must not skip the part that is left.
+    if (pausedFromCountdown && countdownRemaining > 0) phase.set('countdown');
+    else phase.set('running');
     game.resume();
     emit('resume');
   };
@@ -389,7 +401,10 @@ export function mountGame(
       }
       disposeDeep(stage.root);
       cancelAnimationFrame(rafId);
-      document.removeEventListener('visibilitychange', onVisibilityChange);
+      // Headless hosts (unit tests, prerender) have no document to unlisten from.
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
       canvas?.removeEventListener('webglcontextlost', onContextLost);
       physics?.dispose();
 
@@ -470,6 +485,45 @@ function emptyAssetStore(): AssetStore {
     texture: missing,
     audio: () => null,
     json: missing,
+    binary: () => null,
     has: () => false,
   };
+}
+
+/** Whether two HUD snapshots differ in anything a subscriber could render. */
+function hudChanged(previous: HudState, next: HudState): boolean {
+  const keys = new Set([...Object.keys(previous), ...Object.keys(next)]);
+  for (const key of keys) {
+    const name = key as keyof HudState;
+    const before = previous[name];
+    const after = next[name];
+    // `undefined`, `null` and an empty list all mean "nothing to show".
+    if (before == null && after == null) continue;
+    if (Array.isArray(before) && after === undefined && before.length === 0) continue;
+    if (before === undefined && Array.isArray(after) && after.length === 0) continue;
+    if (before === after) continue;
+    if (Array.isArray(before) && Array.isArray(after)) {
+      if (before.length !== after.length || before.some((item, i) => !sameRecord(item, after[i]))) {
+        return true;
+      }
+    } else if (isRecord(before) && isRecord(after)) {
+      if (!sameRecord(before, after)) return true;
+    } else {
+      return true;
+    }
+  }
+  return false;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+/** One-level comparison; HUD entries (metrics, bars, toasts, actions) hold only primitives. */
+function sameRecord(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (!isRecord(a) || !isRecord(b)) return false;
+  const aKeys = Object.keys(a);
+  const bKeys = Object.keys(b);
+  return aKeys.length === bKeys.length && aKeys.every((key) => a[key] === b[key]);
 }

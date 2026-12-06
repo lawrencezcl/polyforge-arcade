@@ -16,7 +16,7 @@
 import type * as THREE from 'three';
 
 /** Bump the minor for additive changes, the major for breaking ones. */
-export const CONTRACT_VERSION = '1.2.0';
+export const CONTRACT_VERSION = '1.3.0';
 
 export type GameId = string;
 export type QualityTier = 'low' | 'medium' | 'high';
@@ -329,8 +329,8 @@ export interface AudioBus {
 }
 
 export interface AudioService extends AudioBus {
-  /** Decodes and registers a sample. */
-  loadAudio(key: string, data: ArrayBuffer): Promise<void>;
+  /** Decodes and registers a sample; resolves with the decoded buffer. */
+  loadAudio(key: string, data: ArrayBuffer): Promise<AudioBuffer>;
   /** Must be called from a user gesture; safe to call repeatedly. */
   unlock(): void;
   dispose(): void;
@@ -671,8 +671,11 @@ export interface AssetStore {
   /** A fresh clone of a loaded glTF scene. */
   model(key: string): THREE.Object3D;
   texture(key: string): THREE.Texture;
+  /** The decoded sample registered under `key`, for custom playback; `null` when none was loaded. */
   audio(key: string): AudioBuffer | null;
   json<T = unknown>(key: string): T;
+  /** Raw bytes of a `binary` asset; `null` when none was loaded. */
+  binary(key: string): ArrayBuffer | null;
   has(key: string): boolean;
 }
 

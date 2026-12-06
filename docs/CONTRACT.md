@@ -1,4 +1,4 @@
-# Polyforge Contract v1.2.0
+# Polyforge Contract v1.3.0
 
 The stable interface between games, the engine packages and the portal. The types live in
 `packages/game-sdk/src/index.ts`; this document fixes the public API of every package and the
@@ -7,6 +7,15 @@ runtime semantics those types do not express.
 **Only the lead integrator changes this document or the SDK.** Additive changes bump the minor
 version, breaking changes bump the major. Everything else in the repository is owned by exactly
 one workstream (see "Ownership").
+
+### Changes in 1.3.0 (all additive)
+
+- `AssetStore.binary(key)` returns the raw bytes of a `binary` asset, and `has(key)` is also
+  `true` for loaded audio keys.
+- `AudioService.loadAudio(key, data)` resolves with the decoded `AudioBuffer`; the asset loader
+  keeps it, so `AssetStore.audio(key)` now serves the sample instead of always answering `null`.
+- The runtime does not submit scores for pass-and-play runs (`players` above 1), and resuming a
+  run that was paused during the countdown returns to the countdown instead of skipping it.
 
 ### Changes in 1.2.0 (all additive)
 

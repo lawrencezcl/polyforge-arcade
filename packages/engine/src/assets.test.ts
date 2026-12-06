@@ -50,8 +50,8 @@ describe('createAssetLoader.load — json/binary/audio', () => {
       createMockAudio()
     );
     expect(store.json<{ level: number }>('level')).toEqual({ level: 1 });
-    // `binary` entries verify fetchability; the contract's store surface has no
-    // binary getter, so they are visible through `has` only.
+    // `binary` entries are exposed as raw bytes and count for `has`.
+    expect(store.binary('blob')).toEqual(expect.any(ArrayBuffer));
     expect(store.has('blob')).toBe(true);
     expect(store.has('nothing')).toBe(false);
     expect(() => store.json('nothing')).toThrow(/No asset loaded under key "nothing"/);
@@ -62,15 +62,18 @@ describe('createAssetLoader.load — json/binary/audio', () => {
     const audio: AudioService & { loaded: Array<[string, ArrayBuffer]> } = Object.assign(createMockAudio(), {
       loaded: [],
     });
+    const decoded = { duration: 0.25 } as unknown as AudioBuffer;
     audio.loadAudio = async (key, data) => {
       audio.loaded.push([key, data]);
+      return decoded;
     };
     const loader = createAssetLoader();
     const store = await loader.load(manifestOf({ key: 'hit', url: '/hit.ogg', kind: 'audio' }), audio);
     expect(audio.loaded).toHaveLength(1);
     expect(audio.loaded[0]?.[0]).toBe('hit');
     expect(audio.loaded[0]?.[1].byteLength).toBe(3);
-    expect(store.audio('hit')).toBeNull(); // samples play through the service, not the store
+    expect(store.audio('hit')).toBe(decoded); // the decoded sample is readable for custom playback
+    expect(store.has('hit')).toBe(true);
   });
 
   it('reports byte-weighted progress as entries complete', async () => {
