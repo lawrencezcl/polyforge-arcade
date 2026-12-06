@@ -17,10 +17,9 @@
     // portal's index.html after the switch).
     "not_found_handling": "single-page-application",
     // Only API calls invoke the Worker; everything else is served straight
-    // from static assets (free, unmetered).
-    "run_worker_first": ["/api/*"],
-    // _headers / _redirects handling for the generated dist/_headers.
-    "serve_directly": true
+    // from static assets (free, unmetered). The generated dist/_headers file
+    // is honored for static responses.
+    "run_worker_first": ["/api/*"]
   },
   "d1_databases": [
     {
