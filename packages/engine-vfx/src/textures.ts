@@ -48,29 +48,41 @@ export const createSoftCircleTexture = (): THREE.Texture =>
 
 /**
  * Rounded confetti / debris chip: a bright top face, a darker lower edge and a
- * thin rim, which reads as a little slab with volume instead of a flat square.
+ * soft feathered rim, which reads as a little slab with volume instead of a
+ * flat square — and lets dust-sized chips blend like puffs of air.
  */
 export const createChipTexture = (): THREE.Texture =>
   with2dContext(64, (ctx, size) => {
-    const inset = 7;
-    const radius = 9;
+    const inset = 8;
+    const radius = 10;
+    const tracePath = (): void => {
+      ctx.beginPath();
+      ctx.moveTo(inset + radius, inset);
+      ctx.arcTo(size - inset, inset, size - inset, size - inset, radius);
+      ctx.arcTo(size - inset, size - inset, inset, size - inset, radius);
+      ctx.arcTo(inset, size - inset, inset, inset, radius);
+      ctx.arcTo(inset, inset, size - inset, inset, radius);
+      ctx.closePath();
+    };
     ctx.clearRect(0, 0, size, size);
-    // Rounded-rect path (manual arcTo keeps it independent of roundRect support).
-    ctx.beginPath();
-    ctx.moveTo(inset + radius, inset);
-    ctx.arcTo(size - inset, inset, size - inset, size - inset, radius);
-    ctx.arcTo(size - inset, size - inset, inset, size - inset, radius);
-    ctx.arcTo(inset, size - inset, inset, inset, radius);
-    ctx.arcTo(inset, inset, size - inset, inset, radius);
-    ctx.closePath();
+    // Feathered under-pass: the soft edge keeps dense bursts from aliasing
+    // and lets dust-sized chips read as puffs instead of cut-outs.
+    if ('filter' in ctx) {
+      ctx.filter = 'blur(3px)';
+      ctx.fillStyle = 'rgba(255,255,255,0.4)';
+      tracePath();
+      ctx.fill();
+      ctx.filter = 'none';
+    }
     const gradient = ctx.createLinearGradient(0, inset, 0, size - inset);
     gradient.addColorStop(0, 'rgba(255,255,255,1)');
-    gradient.addColorStop(0.55, 'rgba(255,255,255,0.86)');
-    gradient.addColorStop(1, 'rgba(255,255,255,0.55)');
+    gradient.addColorStop(0.55, 'rgba(255,255,255,0.88)');
+    gradient.addColorStop(1, 'rgba(255,255,255,0.6)');
     ctx.fillStyle = gradient;
+    tracePath();
     ctx.fill();
     // Rim shading for a chunky, double-sided feel.
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = 'rgba(255,255,255,0.4)';
     ctx.stroke();
   }) ?? WHITE_FALLBACK();

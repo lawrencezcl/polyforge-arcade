@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { createFxKit } from '@polyforge/engine-vfx';
 import type { FxKit, Stage, StageSize, Vec3 } from '@polyforge/game-sdk';
+import type { FxKitExtras } from '@polyforge/engine-vfx';
 
 const container = document.getElementById('app') as HTMLElement;
 const overlay = document.getElementById('overlay') as HTMLElement;
@@ -97,7 +98,7 @@ const size: StageSize = {
 // `root`, `camera` and `quality`, which this stub provides for real.
 const stage = { scene, camera, renderer, root, sun, fill, quality: 'high', size } as unknown as Stage;
 
-const fx: FxKit & { setQuality(tier: 'low' | 'medium' | 'high'): void } = createFxKit(stage, {
+const fx: FxKit & FxKitExtras = createFxKit(stage, {
   overlay,
 });
 document.addEventListener('keydown', (event) => {
@@ -116,6 +117,7 @@ interface BurstCue {
   lifetime: number;
   gravity: number;
   spread: number;
+  drag?: number;
   direction?: Vec3;
   colors?: number[];
   material?: 'spark' | 'chip' | 'mix' | undefined;
@@ -127,40 +129,44 @@ const cues: BurstCue[] = [
   {
     // Golden sparks off the pedestal — the "hit something hard" signature.
     position: { x: 0, y: 0.7, z: 0 },
-    count: 130,
-    speed: 5.2,
-    size: 0.11,
-    lifetime: 0.85,
-    gravity: 7,
-    spread: 0.85,
+    count: 110,
+    speed: 5,
+    size: 0.17,
+    lifetime: 0.65,
+    gravity: 6.5,
+    drag: 2.2,
+    spread: 0.8,
     colors: [0xffd27d, 0xffb347, 0xfff3c4, 0xff8a3d, 0xffefef],
     material: 'spark',
     shake: 0.35,
   },
   {
-    // Confetti ribbon burst — celebration.
+    // Confetti ribbon burst — celebration. High speed separates the chips so
+    // each ribbon reads on its own instead of stacking into pastel mush.
     position: { x: -2.6, y: 1.4, z: -1 },
-    count: 90,
-    speed: 3.6,
-    size: 0.22,
-    lifetime: 1.6,
-    gravity: 3.2,
-    spread: 0.7,
+    count: 70,
+    speed: 5.4,
+    size: 0.27,
+    lifetime: 1.9,
+    gravity: 2.6,
+    spread: 0.85,
     colors: [0xff5d73, 0xffd166, 0x4ecdc4, 0x9b5de5, 0xf8f9fa, 0x5aa9e6],
     material: 'chip',
     shake: 0,
-    flash: { color: '#fff6d8', opacity: 0.16, seconds: 0.22 },
+    flash: { color: '#fff6d8', opacity: 0.3, seconds: 0.3 },
   },
   {
-    // Soft dust puff — a landing, low and floaty.
-    position: { x: 2.6, y: 0.12, z: 1.2 },
-    count: 60,
-    speed: 1.7,
+    // Dust kick — a landing: low, floaty, low-contrast against the ground so
+    // it reads as haze rather than debris.
+    position: { x: 2.6, y: 0.14, z: 1.2 },
+    count: 36,
+    speed: 2.6,
     size: 0.5,
-    lifetime: 1.5,
+    lifetime: 1.6,
     gravity: 0.5,
-    spread: 0.95,
-    colors: [0x9a8f7d, 0xb5a890, 0x7d7365],
+    drag: 2,
+    spread: 1,
+    colors: [0x8a7f6c, 0x6f6659, 0x57503f],
     material: 'chip',
     shake: 0.12,
   },
@@ -190,6 +196,15 @@ const fireCue = (cue: BurstCue): void => {
   if (cue.flash) fx.flash(cue.flash.color, cue.flash.opacity, cue.flash.seconds);
 };
 
+/** Origin of the most recent burst, for the HUD diagnostic. */
+const lastOrigin = { x: 0, y: 0, z: 0 };
+const fireCueTracked = (cue: BurstCue): void => {
+  lastOrigin.x = cue.position.x;
+  lastOrigin.y = cue.position.y;
+  lastOrigin.z = cue.position.z;
+  fireCue(cue);
+};
+
 // Click (or tap) the ground to burst there — a quick manual check of pointer-driven use.
 const raycaster = new THREE.Raycaster();
 const pointerNdc = new THREE.Vector2();
@@ -200,7 +215,7 @@ window.addEventListener('pointerdown', (event) => {
   if (!hit) return;
   const base = cues[cueIndex < 0 ? 0 : cueIndex % cues.length] ?? cues[0];
   if (!base) return;
-  fireCue({ ...base, position: hit.point, shake: 0.2 });
+  fireCueTracked({ ...base, position: hit.point, shake: 0.2 });
 });
 
 window.addEventListener('resize', () => {
@@ -210,6 +225,7 @@ window.addEventListener('resize', () => {
 });
 
 let last = performance.now();
+const hud = document.getElementById('hint') as HTMLElement;
 const frame = (now: number): void => {
   const dt = Math.min((now - last) / 1000, 0.1);
   last = now;
@@ -217,7 +233,7 @@ const frame = (now: number): void => {
 
   if (elapsed.t >= nextCueAt) {
     cueIndex = (cueIndex + 1) % cues.length;
-    fireCue(cues[cueIndex] as BurstCue);
+    fireCueTracked(cues[cueIndex] as BurstCue);
     nextCueAt = elapsed.t + 1.05;
   }
 
@@ -232,6 +248,35 @@ const frame = (now: number): void => {
   camera.lookAt(0, 0.7, 0);
 
   renderer.render(scene, camera);
+  const chips = fx.pools.chips;
+  let displacement = 0;
+  let counted = 0;
+  for (let i = 0; i < chips.capacityUsed && counted < 200; i++) {
+    const state = chips.debugState(i);
+    if (!state.alive) continue;
+    displacement += Math.hypot(state.x - lastOrigin.x, state.y - lastOrigin.y, state.z - lastOrigin.z);
+    counted++;
+  }
+  const meanDisplacement = counted > 0 ? (displacement / counted).toFixed(2) : '-';
+  hud.textContent = `t=${elapsed.t.toFixed(2)} sparks=${fx.pools.sparks.active} chips=${fx.pools.chips.active} disp=${meanDisplacement} trauma=${trauma.toFixed(2)} hitStop=${fx.hitStopRemaining.toFixed(2)}`;
   requestAnimationFrame(frame);
 };
 requestAnimationFrame(frame);
+
+// Debug mode for screenshots: ?cue=N fires cue N immediately and stops the
+// scheduler; ?t=seconds pre-advances the simulation deterministically so a
+// headless screenshot captures an exact moment of the burst.
+const params = new URLSearchParams(window.location.search);
+if (params.has('cue')) {
+  const index = Math.max(0, Math.min(cues.length - 1, Number.parseInt(params.get('cue') ?? '0', 10)));
+  cueIndex = index - 1;
+  nextCueAt = Number.POSITIVE_INFINITY;
+  fireCueTracked(cues[index] as BurstCue);
+  const advance = Number.parseFloat(params.get('t') ?? '0');
+  if (Number.isFinite(advance) && advance > 0) {
+    const steps = Math.round(advance / (1 / 60));
+    for (let i = 0; i < steps; i++) fx.update(1 / 60);
+    elapsed.t = advance;
+    nextCueAt = Number.POSITIVE_INFINITY;
+  }
+}
