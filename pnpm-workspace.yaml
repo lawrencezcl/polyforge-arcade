@@ -2,5 +2,6 @@
 # (onlyBuiltDependencies was removed in pnpm 11; allowBuilds replaces it).
 # Workspace package globs (packages/*, games/*, apps/*) are added by the
 # workstream that introduces those folders.
+# The typescript/TS 6 side-by-side handling for eslint lives in .pnpmfile.cjs.
 allowBuilds:
   esbuild: true
