@@ -164,8 +164,8 @@ Notes for the integrator:
   idempotent — the StrictMode race path can dispose a stage twice.
 - Touch controls render when the HUD allows (`touch !== 'none'`) **and**
   `services.input.isTouch()`; pass `forceTouchControls` for previews.
-- `StageOptions` is mirrored locally as `StageOptionsLike` because the SDK
-  does not export the type yet — see “contract gaps”.
+- `stageOptions` takes the SDK's `StageOptions` (re-exported from this package for
+  convenience).
 
 ## Accessibility
 

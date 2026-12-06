@@ -130,4 +130,4 @@ export type {
 // --- host ---------------------------------------------------------------------------
 
 export { GameHost } from './host/GameHost';
-export type { GameHostProps, MountGame, CreateStage, StageOptionsLike } from './host/types';
+export type { GameHostProps, MountGame, CreateStage, StageOptions } from './host/types';

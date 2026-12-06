@@ -50,7 +50,7 @@ function createServices(): GameServices {
       getVolume: () => 1,
       setMuted: () => undefined,
       isMuted: () => false,
-      loadAudio: async () => undefined,
+      loadAudio: async () => ({ duration: 0 }) as unknown as AudioBuffer,
       unlock: () => undefined,
       dispose: () => undefined,
     },

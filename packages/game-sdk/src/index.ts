@@ -579,6 +579,20 @@ export interface NetApi {
 export type PostProfile = 'none' | 'soft' | 'neon' | 'flat';
 export type EnvironmentPreset = 'studio' | 'day' | 'sunset' | 'night';
 
+export interface StageOptions {
+  quality?: QualityTier;
+  /** Default `'soft'`. */
+  post?: PostProfile;
+  /** Default `'studio'`. */
+  environment?: EnvironmentPreset;
+  /** Default `true` except on the `low` tier. */
+  antialias?: boolean;
+  /** Upper bound for the device pixel ratio. Default 2. */
+  maxDpr?: number;
+  /** Default `true` except on the `low` tier. */
+  shadows?: boolean;
+}
+
 export interface StageSize {
   width: number;
   height: number;
