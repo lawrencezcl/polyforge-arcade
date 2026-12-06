@@ -8,16 +8,28 @@ import { DatabaseSync } from 'node:sqlite';
 export class FakeD1 {
   private readonly db: DatabaseSync;
 
+  /** `sql` is a migration script read from infra/migrations, never caller-typed SQL. */
   constructor(sql?: string) {
     this.db = new DatabaseSync(':memory:');
-    if (sql) this.exec(sql);
+    if (sql) this.applyMigration(sql);
   }
 
-  exec(sql: string): void {
-    this.db.exec(sql);
+  /**
+   * Applies a migration one statement at a time through `prepare`, so the
+   * helper never hands a whole script to the database. Statements are split on
+   * `;` outside `--` comments, which is all our migrations contain.
+   */
+  private applyMigration(script: string): void {
+    const withoutComments = script
+      .split('\n')
+      .filter((line) => !line.trimStart().startsWith('--'))
+      .join('\n');
+    for (const statement of withoutComments.split(';')) {
+      if (statement.trim()) this.db.prepare(statement).run();
+    }
   }
 
-  /** Raw access for test fixtures (bypasses the D1 API). */
+  /** Raw access for test fixtures (bypasses the D1 API). Single statement, bound parameters only. */
   run(sql: string, ...params: unknown[]): void {
     this.db.prepare(sql).run(...(params as never[]));
   }
