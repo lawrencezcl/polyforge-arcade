@@ -1,0 +1,378 @@
+{
+  "game": "micro-golf",
+  "kit": "willow-meadow-props",
+  "generatedAt": "2026-12-06",
+  "generator": {
+    "tool": "Hyper3D polygen",
+    "access": "ZCode hyper3d-3d plugin (Coding Plan billing)",
+    "parameters": "material=PBR, format=glb, mesh_mode=Quad, face_count per entry",
+    "creditsPerTask": 0.5,
+    "tasksTotal": 33,
+    "creditsTotal": 16.5,
+    "tasksBreakdown": "25 first-pass + 4 review redos (windmill-sail, wooden-ramp, mushrooms, rowboat) + 4 coordinator-requested redos (boulder-s x2, windmill-tower, wooden-ramp v3)",
+    "licenseNote": "Commercial license terms for Coding Plan-generated assets are NOT confirmed yet; see LICENSE-NOTES.md"
+  },
+  "pipeline": {
+    "optimizer": "tools/optimize-glb.mjs",
+    "review": "tools/prop-gallery.mjs -> art-src/golf-kit/CONTACT_SHEET.jpg + thumbs/<key>.jpg",
+    "rawSource": "generated-3d/golf-kit/selected/<key>.glb (kept locally, not committed); each entry's `raw` name is relative to that folder"
+  },
+  "budget": {
+    "perPropMaxKb": 150,
+    "kitMaxMb": 2.5,
+    "actual": { "totalKb": 1357, "maxPropKb": 137.1 }
+  },
+  "props": [
+    {
+      "key": "windmill-tower",
+      "status": "approved",
+      "prompt": "Stocky round windmill tower body WITHOUT blades: cylindrical cream-white plaster tower with gray stone-block courses near the base, dark brown wooden door front bottom, two small square windows on the front, terracotta cone roof cap, and exactly ONE short dark wooden axle peg (single horizontal cylinder ~0.3 m) sticking out of the front face near the top; ~2.4x3.8x2.4 m. (v1 rejected: 3 pegs at different heights/azimuths, bottle-like silhouette)",
+      "taskId": "poly:0c9cc927-c9da-4214-88d0-9c640c0373b0",
+      "taskIdV1": "poly:221bf8f5-e1f5-4c79-9ec0-e572064b4d70",
+      "creditsForKey": 1.0,
+      "raw": "selected/windmill-tower.glb",
+      "file": "games/micro-golf/assets/props/windmill-tower.glb",
+      "faces": 2388,
+      "kb": 98.2,
+      "textures": "3x webp 512x512",
+      "fixes": {
+        "rot": [0, 0, 0],
+        "note": "v3 generated with the peg on +Z by construction; no rotation needed"
+      },
+      "sailMount": {
+        "worldPosition": [0, 2.19, 1.27],
+        "pegAxisCenter": [0, 2.19, 1.225],
+        "pegZRange": [1.178, 1.271],
+        "pegYRange": [2.094, 2.309],
+        "note": "coordinates relative to the delivered prop origin (meters). Blade hub goes at the peg tip (0, 2.19, 1.27); blades rotate about Z in the XY plane. Peg visible protrusion is ~0.09 m (shorter than the 0.3 m brief) but sufficient as a hub mount; blade sweep reaches 1.09-3.29 m so it clears the roof (tip 3.8 m) and the ground."
+      },
+      "notes": "second window partially hidden behind the peg on the front face; single peg confirmed by mesh analysis (48 verts clustered at x~0, y 2.09-2.31)"
+    },
+    {
+      "key": "windmill-sail",
+      "status": "approved",
+      "prompt": "ONE perfectly straight wooden windmill sail blade: flat rectangular lattice frame 0.5 m wide, 2.2 m long, grid of thin slats, short horizontal axle stub at the middle of the bottom short end; ~8 cm deep. (v1 rejected: bent ladder shape with base plate)",
+      "taskId": "poly:716ed8c9-fc77-4552-81fc-a5cc7415766b",
+      "taskIdV1": "poly:d80889df-a070-4c02-91a2-869264571f86",
+      "raw": "selected/windmill-sail.glb",
+      "file": "games/micro-golf/assets/props/windmill-sail.glb",
+      "faces": 474,
+      "kb": 36.0,
+      "textures": "3x webp 512x512",
+      "fixes": {
+        "rot": [0, 0, 0],
+        "exactSize": true,
+        "note": "depth squeezed to 0.08 (axle stub flattened); delivered bbox 0.5x2.2x0.08, long axis along +Y with the pivot at the origin per kit convention (ART_BIBLE section 7 updated)"
+      }
+    },
+    {
+      "key": "lighthouse",
+      "status": "approved",
+      "prompt": "Coastal lighthouse: tapered cylinder tower, cream and terracotta-red horizontal stripes, stone base ring, arched door, gallery railing, glazed lantern room with warm yellow light, dome cap with finial; ~2.2x5.5x2.2 m.",
+      "taskId": "poly:b48f970e-7660-45e8-bb11-9725f28556df",
+      "raw": "selected/lighthouse.glb",
+      "file": "games/micro-golf/assets/props/lighthouse.glb",
+      "faces": 2714,
+      "kb": 136.1,
+      "textures": "3x webp 512x512",
+      "fixes": {}
+    },
+    {
+      "key": "castle-tower",
+      "status": "approved",
+      "prompt": "Fairy-tale castle turret: round stone tower of chunky gray blocks, tiny slit windows, terracotta cone roof, small warm-yellow pennant flag on a thin pole at the roof tip, stone base ring; ~2.6x3.4x2.6 m.",
+      "taskId": "poly:47a003eb-4c7f-402d-9bc5-efa4f10ff98d",
+      "raw": "selected/castle-tower.glb",
+      "file": "games/micro-golf/assets/props/castle-tower.glb",
+      "faces": 2415,
+      "kb": 137.1,
+      "textures": "3x webp 512x512",
+      "fixes": {},
+      "notes": "accepted deviation: footprint 2.32x2.17 vs 2.6x2.6 (-11%/-17%); forcing exact would squash the round tower into an ellipse"
+    },
+    {
+      "key": "stone-bridge",
+      "status": "approved",
+      "prompt": "Old stone arch footbridge: shallow arch, flat walkable deck, low stone parapets both sides, chunky warm-gray blocks, stepped ends; ~4x1x2.2 m.",
+      "taskId": "poly:288cfcfe-4bdb-4bb4-b98a-247e68bcfbe4",
+      "raw": "selected/stone-bridge.glb",
+      "file": "games/micro-golf/assets/props/stone-bridge.glb",
+      "faces": 2312,
+      "kb": 109.0,
+      "textures": "3x webp 512x512",
+      "fixes": {
+        "exactSize": true,
+        "note": "length stretched 1.31x to hit the 4 m deck (block texture slightly elongated)"
+      }
+    },
+    {
+      "key": "wooden-ramp",
+      "status": "approved",
+      "prompt": "Solid wooden ramp wedge with LONG GENTLE proportions: right-triangle prism ~2x0.7x3 m, sloped surface of horizontal planks laid ACROSS the slope, sturdy darker side beams along both edges, solid vertical back wall, no legs. (v1 rejected: flat table with legs; v2 planks ran along the slope and stretched badly)",
+      "taskId": "poly:9c2f447c-c21a-487f-9151-509020a24acf",
+      "taskIdV2": "poly:30df6cb4-6413-450b-9e49-3f796baf525d",
+      "taskIdV1": "poly:3017fdb6-caa9-4d09-9c0f-c8b0d0dc9973",
+      "creditsForKey": 1.5,
+      "raw": "selected/wooden-ramp.glb",
+      "file": "games/micro-golf/assets/props/wooden-ramp.glb",
+      "faces": 580,
+      "kb": 38.1,
+      "textures": "3x webp 512x512",
+      "fixes": {
+        "exactSize": true,
+        "note": "generator still returns a steep wedge (raw 1.13x1.35x1.92); stretched to the contract 2x0.7x3. Cross-grain planks survive the X stretch cleanly (planks elongate along their own axis), verified by slope profile scan (max-Y rises monotonically 0.14 -> 0.70 from +Z front to -Z back)"
+      }
+    },
+    {
+      "key": "watermill",
+      "status": "approved",
+      "prompt": "Cozy watermill cottage WITHOUT the wheel: timber-framed house, cream plaster, dark brown beams, steep terracotta gabled roof, front door and window, open gap in the side wall for the wheel; ~2.4x3x1.6 m.",
+      "taskId": "poly:ccd470df-71c5-41fd-8352-8508d3b54e50",
+      "raw": "selected/watermill.glb",
+      "file": "games/micro-golf/assets/props/watermill.glb",
+      "faces": 2106,
+      "kb": 116.0,
+      "textures": "3x webp 512x512",
+      "fixes": {}
+    },
+    {
+      "key": "watermill-wheel",
+      "status": "approved",
+      "prompt": "Wooden water wheel: two parallel rims connected by paddle slats, darker hubs, short axle stub through the center, flat like a coin; ~1.8x1.8x0.3 m.",
+      "taskId": "poly:16c49ae7-86ff-4c0b-9b88-732fd8ccf6d2",
+      "raw": "selected/watermill-wheel.glb",
+      "file": "games/micro-golf/assets/props/watermill-wheel.glb",
+      "faces": 756,
+      "kb": 55.4,
+      "textures": "3x webp 512x512",
+      "fixes": {
+        "origin": "center",
+        "exactSize": true,
+        "note": "origin at axle center per kit convention; depth squeezed 0.57 -> 0.3"
+      }
+    },
+    {
+      "key": "kiosk",
+      "status": "approved",
+      "prompt": "Small park ticket kiosk: wooden booth, cream panel walls, open service window with counter, striped terracotta-and-cream awning, small terracotta hipped roof; ~2x2.6x1.6 m.",
+      "taskId": "poly:82848bb6-768d-4f80-9e02-5bf234645a48",
+      "raw": "selected/kiosk.glb",
+      "file": "games/micro-golf/assets/props/kiosk.glb",
+      "faces": 1432,
+      "kb": 67.6,
+      "textures": "3x webp 512x512",
+      "fixes": { "exactSize": true, "note": "depth 1.81 -> 1.6 (13% squeeze, invisible on a boxy building)" }
+    },
+    {
+      "key": "pine-tree",
+      "status": "approved",
+      "prompt": "Stylized pine tree: short stout brown trunk, 3 stacked tapered deep-green cone canopies, lighter tips; ~1.8x3.4x1.8 m.",
+      "taskId": "poly:23c45774-5839-47a3-8a23-b0001326eeb1",
+      "raw": "selected/pine-tree.glb",
+      "file": "games/micro-golf/assets/props/pine-tree.glb",
+      "faces": 676,
+      "kb": 40.6,
+      "textures": "3x webp 512x512",
+      "fixes": {}
+    },
+    {
+      "key": "round-tree",
+      "status": "approved",
+      "prompt": "Round leafy tree: stout brown trunk, big full canopy of overlapping rounded green blobs, lighter tops; ~2.6x3x2.6 m.",
+      "taskId": "poly:cd4ab507-dc56-4a30-a00d-7f5095d837e5",
+      "raw": "selected/round-tree.glb",
+      "file": "games/micro-golf/assets/props/round-tree.glb",
+      "faces": 984,
+      "kb": 56.2,
+      "textures": "3x webp 512x512",
+      "fixes": {}
+    },
+    {
+      "key": "bush",
+      "status": "approved",
+      "prompt": "Small rounded shrub: two or three squashed green domes clustered, lighter tips; ~1x0.8x1 m.",
+      "taskId": "poly:b0b6b21a-84a0-47d9-8ba3-9ec6eb7fb6c1",
+      "raw": "selected/bush.glb",
+      "file": "games/micro-golf/assets/props/bush.glb",
+      "faces": 400,
+      "kb": 26.9,
+      "textures": "3x webp 512x512",
+      "fixes": {}
+    },
+    {
+      "key": "hedge",
+      "status": "approved",
+      "prompt": "Neatly trimmed hedge segment: rectangular green box, softly rounded top edges, darker sides; ~2x0.9x0.7 m.",
+      "taskId": "poly:b43b19c1-3fa2-4c37-a1f9-8891cb62bc68",
+      "raw": "selected/hedge.glb",
+      "file": "games/micro-golf/assets/props/hedge.glb",
+      "faces": 448,
+      "kb": 31.3,
+      "textures": "3x webp 512x512",
+      "fixes": { "exactSize": true, "note": "depth 0.96 -> 0.7" }
+    },
+    {
+      "key": "flowers",
+      "status": "approved",
+      "prompt": "Small flower patch: low cluster of green tufts with round blossoms in warm yellow, coral and white; ~0.8x0.45x0.8 m.",
+      "taskId": "poly:c67bcbdb-a313-4e25-804c-f4a70895d85e",
+      "raw": "selected/flowers.glb",
+      "file": "games/micro-golf/assets/props/flowers.glb",
+      "faces": 408,
+      "kb": 43.0,
+      "textures": "3x webp 512x512",
+      "fixes": {}
+    },
+    {
+      "key": "mushrooms",
+      "status": "approved",
+      "prompt": "WIDE low cluster of mushrooms arranged flat on the ground: one larger in the center, four smaller spread around, cream stems, terracotta caps with pale dots; ~0.5x0.35x0.5 m. (v1 rejected: too narrow/tall)",
+      "taskId": "poly:b3a51ab5-d737-4752-859d-aec49e4219e0",
+      "taskIdV1": "poly:c9f8b9aa-0996-456e-b65c-0f834eb9b253",
+      "raw": "selected/mushrooms.glb",
+      "file": "games/micro-golf/assets/props/mushrooms.glb",
+      "faces": 310,
+      "kb": 34.7,
+      "textures": "3x webp 512x512",
+      "fixes": {}
+    },
+    {
+      "key": "reeds",
+      "status": "approved",
+      "prompt": "Cluster of reeds and cattails: 6-7 tall thin green stalks leaning slightly, brown cattail heads, narrow blades; ~0.6x1.2x0.6 m.",
+      "taskId": "poly:03dc24e3-2b5a-4b94-936a-3984af23f20e",
+      "raw": "selected/reeds.glb",
+      "file": "games/micro-golf/assets/props/reeds.glb",
+      "faces": 392,
+      "kb": 42.5,
+      "textures": "3x webp 512x512",
+      "fixes": { "exactSize": true, "note": "width 0.72 -> 0.6" }
+    },
+    {
+      "key": "boulder-s",
+      "status": "approved",
+      "prompt": "Small LOW-POLY boulder: irregular chunky rock, five or six clearly visible flat angular facets with crisp edges, two-tone warm gray (taupe lit planes, darker slate shadowed facets), one or two fresh-green moss accents in a crevice; ~0.6x0.5x0.6 m. (v1 rejected: white smooth ball; v3 kept as fallback: right facets but too pale)",
+      "taskId": "poly:7884f3f8-eac8-4698-b3e5-c349caec4a8c",
+      "taskIdV3": "poly:a61f64c3-5680-4792-b033-d202361224a6",
+      "taskIdV1": "poly:8dea4610-18a4-4954-86f3-4b2808999635",
+      "creditsForKey": 1.5,
+      "raw": "selected/boulder-s.glb",
+      "file": "games/micro-golf/assets/props/boulder-s.glb",
+      "faces": 465,
+      "kb": 27.9,
+      "textures": "3x webp 512x512",
+      "fixes": {
+        "exactSize": true,
+        "tint": [0.75, 0.75, 0.75],
+        "note": "v4 generated stone still rendered paler than the approved boulder-l (diffuse avg 139 vs 119, and large upward facets catch the studio light); graded with a 0.75 baseColorFactor so the rendered tone matches boulder-l (thumb body pixels 197 vs 193)"
+      },
+      "notes": "irregular faceted silhouette with moss accents; reviewed at 0.85 viewer exposure"
+    },
+    {
+      "key": "boulder-l",
+      "status": "approved",
+      "prompt": "Large weathered boulder: chunky rounded rock, warm gray, fresh-green moss patches on top; ~2x1.6x2 m.",
+      "taskId": "poly:ddc3601a-996a-4e61-abe1-d2ea226981a4",
+      "raw": "selected/boulder-l.glb",
+      "file": "games/micro-golf/assets/props/boulder-l.glb",
+      "faces": 566,
+      "kb": 32.8,
+      "textures": "3x webp 512x512",
+      "fixes": {},
+      "notes": "width 1.8 vs 2.0 = exactly -10%, inside tolerance"
+    },
+    {
+      "key": "barrel",
+      "status": "approved",
+      "prompt": "Wooden barrel: plump vertical warm-brown staves, two darker iron hoops, flat lid; ~0.6x0.9x0.6 m.",
+      "taskId": "poly:4c42e24d-c375-44ed-a9d7-ecfea770c91b",
+      "raw": "selected/barrel.glb",
+      "file": "games/micro-golf/assets/props/barrel.glb",
+      "faces": 439,
+      "kb": 26.7,
+      "textures": "3x webp 512x512",
+      "fixes": {}
+    },
+    {
+      "key": "crate",
+      "status": "approved",
+      "prompt": "Wooden crate: square crate of warm oak planks, diagonal cross brace on the front, chunky corner frames; ~0.7x0.7x0.7 m.",
+      "taskId": "poly:a74e1b8e-b987-4a48-b52d-8cb685c75aae",
+      "raw": "selected/crate.glb",
+      "file": "games/micro-golf/assets/props/crate.glb",
+      "faces": 508,
+      "kb": 35.5,
+      "textures": "3x webp 512x512",
+      "fixes": {}
+    },
+    {
+      "key": "fence",
+      "status": "approved",
+      "prompt": "Picket fence segment: five pointed cream-white vertical pickets, two horizontal rails; ~1.6x0.9x0.12 m.",
+      "taskId": "poly:dfad7fa1-2735-4925-b239-93d8e1e4e6e3",
+      "raw": "selected/fence.glb",
+      "file": "games/micro-golf/assets/props/fence.glb",
+      "faces": 452,
+      "kb": 30.0,
+      "textures": "3x webp 512x512",
+      "fixes": {}
+    },
+    {
+      "key": "lamp-post",
+      "status": "approved",
+      "prompt": "Vintage park lamp post: slim dark-green metal post, flared foot, ring details, rounded glass lantern head glowing warm yellow, dark finial; ~0.4x2.8x0.4 m.",
+      "taskId": "poly:ba2f8362-fcf8-4a63-9001-d6bb004739b7",
+      "raw": "selected/lamp-post.glb",
+      "file": "games/micro-golf/assets/props/lamp-post.glb",
+      "faces": 774,
+      "kb": 39.0,
+      "textures": "3x webp 512x512",
+      "fixes": {},
+      "notes": "accepted deviation: lantern head makes the footprint 0.57 vs 0.4 (+42%); squeezing would visibly distort the lantern"
+    },
+    {
+      "key": "bench",
+      "status": "approved",
+      "prompt": "Park bench: slatted seat and backrest of warm brown planks, sturdy dark green metal frame, small armrest curves; ~1.4x0.85x0.55 m.",
+      "taskId": "poly:6cd43bdf-40d2-4b57-bd81-73868dfa71c8",
+      "raw": "selected/bench.glb",
+      "file": "games/micro-golf/assets/props/bench.glb",
+      "faces": 697,
+      "kb": 49.4,
+      "textures": "3x webp 512x512",
+      "fixes": {}
+    },
+    {
+      "key": "signpost",
+      "status": "approved",
+      "prompt": "Wooden signpost: vertical post with two or three BLANK arrow-shaped planks pointing different directions, plain wood, NO letters/text/symbols; ~0.9x1.7x0.15 m.",
+      "taskId": "poly:8d4c4ded-5394-457f-8466-e8bc4c4a3a5a",
+      "raw": "selected/signpost.glb",
+      "file": "games/micro-golf/assets/props/signpost.glb",
+      "faces": 522,
+      "kb": 34.7,
+      "textures": "3x webp 512x512",
+      "fixes": {
+        "exactSize": true,
+        "note": "depth 0.33 -> 0.15 (crossing arrows squashed flat, still readable)"
+      }
+    },
+    {
+      "key": "rowboat",
+      "status": "approved",
+      "prompt": "LONG slender wooden rowboat: hull ~1.8x0.8 m with pointed bow, plank lines, cream gunwale rail, 1-2 bench thwarts, classic dinghy proportions; (v1 rejected: stubby square hull)",
+      "taskId": "poly:b9b8c678-73c6-427a-9d13-170d69884c75",
+      "taskIdV1": "poly:816452e3-4d8b-4ee8-acef-29188078075d",
+      "raw": "selected/rowboat.glb",
+      "file": "games/micro-golf/assets/props/rowboat.glb",
+      "faces": 644,
+      "kb": 44.4,
+      "textures": "3x webp 512x512",
+      "fixes": {
+        "rot": [0, 90, 0],
+        "exactSize": true,
+        "note": "v2 hull length was along Z; rotated onto X, then squeezed to 1.8x0.8 footprint"
+      }
+    }
+  ]
+}

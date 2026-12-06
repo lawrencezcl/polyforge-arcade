@@ -18,3 +18,6 @@ blob-report/
 *.tsbuildinfo
 apps/worker/src/catalog.gen.json
 .dev.vars
+# Raw generated models stay on the maintainer's machine (generated-3d/); only
+# optimized props are committed.
+art-src/**/raw/

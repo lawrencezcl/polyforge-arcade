@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Polyforge prop gallery — golf kit</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family:
+          ui-sans-serif,
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          'Helvetica Neue',
+          Arial,
+          sans-serif;
+      }
+      html,
+      body {
+        margin: 0;
+        background: #dfe3e6;
+        overflow: hidden;
+      }
+      #app {
+        position: fixed;
+        inset: 0;
+      }
+      #app canvas {
+        display: block;
+      }
+      .label {
+        position: absolute;
+        transform: translate(-50%, -100%);
+        padding: 2px 7px 3px;
+        border-radius: 6px;
+        background: rgba(24, 32, 38, 0.82);
+        color: #f4f7f9;
+        font-size: 11px;
+        line-height: 1.35;
+        text-align: center;
+        white-space: nowrap;
+        pointer-events: none;
+      }
+      .label b {
+        font-size: 12px;
+      }
+      .label small {
+        opacity: 0.75;
+      }
+      #hud {
+        position: fixed;
+        left: 12px;
+        top: 10px;
+        padding: 8px 12px;
+        border-radius: 8px;
+        background: rgba(24, 32, 38, 0.82);
+        color: #f4f7f9;
+        font-size: 12px;
+        line-height: 1.5;
+        pointer-events: none;
+      }
+      #hud b {
+        font-size: 13px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <div id="hud"></div>
+    <script>
+      // Surface load/render errors on screen so headless captures remain debuggable.
+      window.addEventListener('error', (e) => {
+        const hud = document.getElementById('hud');
+        if (hud)
+          hud.textContent = 'ERR: ' + (e.message || e.type) + ' @ ' + (e.filename || '') + ':' + e.lineno;
+      });
+      window.addEventListener('unhandledrejection', (e) => {
+        const hud = document.getElementById('hud');
+        const reason = e.reason && e.reason.stack ? String(e.reason.stack).slice(0, 400) : String(e.reason);
+        if (hud) hud.textContent = 'REJ: ' + reason;
+      });
+    </script>
+    <script type="module" src="/main.ts"></script>
+  </body>
+</html>
