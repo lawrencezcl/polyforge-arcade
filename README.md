@@ -1,31 +1,37 @@
 # Polyforge Arcade
 
-Ten playable Three.js 3D browser games built with React, TypeScript, Vite, and Tailwind CSS.
+The source of [madeplay.fun](https://madeplay.fun): a single-page web game portal with 60 small
+Three.js browser games (physics toys, racers, puzzles, dispatch sims, builders, daily-seed
+challenges). The site that is live today is the legacy app in `apps/legacy`.
 
-## Games Included
+## Status
 
-1. **Crash Lab** — Physics demolition sandbox with placeable spring pads, blast charges, aero fans, and pin bumpers.
-2. **Neon Drift Rush** — Arcade drift racing around a curved neon circuit with combo scoring, nitro boost, traffic cars, and ghost lap playback.
-3. **One More Jump** — 3-lane procedural 3D endless runner with jump, slide, shield, and magnet pickups.
-4. **Tiny Arena** — Top-down 3D survival arena against 7 AI bots with shrinking perimeter and active skills.
-5. **Portal Puzzler** — Rotatable 3D grid puzzle chambers with linked portals, hazards, and undoable moves.
-6. **Island Forge** — Floating sky island builder with resource harvesting, construction plots, and island tier upgrades.
-7. **Blob Brawl** — Elastic 3D party brawler with spring bounce pads, sweeping hazard bar, and ring-out physics.
-8. **Deep Sea Salvage** — Abyssal trench submarine roguelite with oxygen/battery management, sonar ping, and relic extraction.
-9. **Tower Tactics 3D** — Rotatable 3D tactical tower defense with Pulse Turrets, Frost Spires, and Mortar Cannons.
-10. **Pet Planet** — Cozy sanctuary island with companion steering states, egg hatching, treats, and camp lantern placement.
+A rebuild of the portal is in progress. `apps/legacy` is the production site and receives bug
+fixes only; all new work happens in `packages/*`, `games/*` and `apps/portal` beside it, as
+described in `docs/CONTRACT.md`.
 
-## Development
+## Repository layout
 
-```bash
-npm install
-npm run dev
+- `apps/legacy/` — the current production site (React 19 + Vite + Tailwind 4 + three.js, 60 games).
+- `apps/portal/` — the new portal: lobby, game pages, host (planned, another workstream).
+- `packages/` — SDK, engine, UI packages under the `@polyforge/*` scope (planned).
+- `games/<slug>/` — one folder per new game (planned).
+- `tools/` — build and asset scripts (`tools/aliases.mjs` today; `tools/build.mjs` will replace
+  the current `pnpm build` delegate).
+- `infra/` — deployment config (planned).
+- `docs/` — `docs/CONTRACT.md` (the game/engine contract, being added by another workstream)
+  and `docs/research/` (game design research notes).
+
+## Commands
+
+```sh
+pnpm install --frozen-lockfile   # use --registry https://registry.npmmirror.com on the maintainer's network
+pnpm dev:legacy                  # dev server for the legacy site on :3000
+pnpm check                       # typecheck + lint + test + format:check
+pnpm build                       # production build; today this delegates to build:legacy,
+                                 # and will be replaced by tools/build.mjs
 ```
 
-## Build & Test
-
-```bash
-npx --yes tsx --test src/games/shared/rules.test.ts
-npm run lint
-npm run build
-```
+Build output lands in `dist/` (repo root) — that is the artifact that gets deployed.
+`pnpm typecheck:legacy`, `pnpm build:legacy`, `pnpm preview:legacy` and `pnpm test` are also
+available; see `package.json` for the full list.
