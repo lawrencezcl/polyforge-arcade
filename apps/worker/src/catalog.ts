@@ -27,7 +27,8 @@ export interface Catalog {
   games: CatalogGame[];
 }
 
-const catalog = catalogJson as Catalog;
+/** The whole generated catalog (also used by the retention job). */
+export const catalog: Catalog = catalogJson as Catalog;
 
 export function findGame(gameId: string): CatalogGame | undefined {
   return catalog.games.find((game) => game.id === gameId);

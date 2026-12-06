@@ -365,26 +365,75 @@ describe('static assets and SPA fallback', () => {
 });
 
 describe('scheduled cleanup', () => {
-  it('deletes scores older than 90 days and stale rate events', async () => {
+  const insert =
+    'INSERT INTO scores (game_id, mode, score, name, ip_hash, day, week, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)';
+  const DAY_MS = 86_400_000;
+  const namesIn = (db: FakeD1, gameId: string): Promise<string[]> =>
+    db
+      .prepare('SELECT name FROM scores WHERE game_id = ? ORDER BY name')
+      .bind(gameId)
+      .all<{ name: string }>()
+      .then(({ results }) => results.map((row) => row.name));
+
+  it('keeps all-time top-100 rows even when old and prunes the rest (higher is better)', async () => {
     const { db } = makeContext();
-    const insert =
-      'INSERT INTO scores (game_id, mode, score, name, ip_hash, day, week, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)';
-    db.run(insert, 'demo-golf', 'daily-run', 10, 'old', 'h', DAY, WEEK, NOW - 91 * 86_400_000);
-    db.run(insert, 'demo-golf', 'daily-run', 20, 'fresh', 'h', DAY, WEEK, NOW - 86_400_000);
-    db.run(
-      'INSERT INTO rate_events (ip_hash, game_id, at) VALUES (?, ?, ?)',
-      'h',
-      'demo-golf',
-      NOW - 3 * 3_600_000
-    );
+    // 99 fresh rows (scores 1000..902) leave exactly one board slot open.
+    for (let i = 1; i <= 99; i++) {
+      db.run(insert, 'demo-golf', 'daily-run', 1001 - i, `fresh-${i}`, 'h', DAY, WEEK, NOW - i);
+    }
+    const old = NOW - 91 * DAY_MS;
+    db.run(insert, 'demo-golf', 'daily-run', 5000, 'old-top', 'h', DAY, WEEK, old);
+    // Ties with the lowest fresh score but was set earlier: ranks ahead of it
+    // and takes the last top-100 slot, keeping the old row alive.
+    db.run(insert, 'demo-golf', 'daily-run', 902, 'old-tied', 'h', DAY, WEEK, old);
+    // Far below the top 100: pruned.
+    db.run(insert, 'demo-golf', 'daily-run', 100, 'old-bottom', 'h', DAY, WEEK, old);
 
     await cleanupOldScores(db as unknown as Env['DB'], NOW);
 
-    const names = (await db.prepare('SELECT name FROM scores').all<{ name: string }>()).results;
-    expect(names).toEqual([{ name: 'fresh' }]);
+    const names = await namesIn(db, 'demo-golf');
+    expect(names).toContain('old-top');
+    expect(names).toContain('old-tied');
+    expect(names).not.toContain('old-bottom');
+    expect(names.length).toBe(101); // 99 fresh + the two protected old rows
+  });
+
+  it('keeps the top of lower-is-better boards', async () => {
+    const { db } = makeContext();
+    for (let i = 1; i <= 100; i++) {
+      db.run(insert, 'down-hill', 'race', 100 + i, `fresh-${i}`, 'h', DAY, WEEK, NOW - i);
+    }
+    const old = NOW - 91 * DAY_MS;
+    db.run(insert, 'down-hill', 'race', 10, 'old-best', 'h', DAY, WEEK, old); // lowest → kept
+    db.run(insert, 'down-hill', 'race', 999, 'old-worst', 'h', DAY, WEEK, old); // pruned
+
+    await cleanupOldScores(db as unknown as Env['DB'], NOW);
+
+    const names = await namesIn(db, 'down-hill');
+    expect(names).toContain('old-best');
+    expect(names).not.toContain('old-worst');
+    expect(names.length).toBe(101);
+  });
+
+  it('keeps recent rows regardless of their board position', async () => {
+    const { db } = makeContext();
+    db.run(insert, 'demo-golf', 'daily-run', 1, 'recent-bottom', 'h', DAY, WEEK, NOW - 89 * DAY_MS);
+
+    await cleanupOldScores(db as unknown as Env['DB'], NOW);
+
+    expect(await namesIn(db, 'demo-golf')).toEqual(['recent-bottom']);
+  });
+
+  it('still prunes stale rate-limit events', async () => {
+    const { db } = makeContext();
+    db.run('INSERT INTO rate_events (ip_hash, game_id, at) VALUES (?, ?, ?)', 'h', 'demo-golf', NOW - 3 * 3_600_000);
+    db.run('INSERT INTO rate_events (ip_hash, game_id, at) VALUES (?, ?, ?)', 'h', 'demo-golf', NOW - 1_000);
+
+    await cleanupOldScores(db as unknown as Env['DB'], NOW);
+
     const events = (await db.prepare('SELECT COUNT(*) AS n FROM rate_events').first<{ n: number }>()) ?? {
       n: -1,
     };
-    expect(events.n).toBe(0);
+    expect(events.n).toBe(1);
   });
 });
