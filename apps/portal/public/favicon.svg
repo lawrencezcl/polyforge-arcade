@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Polyforge mark: a faceted gem being "forged" on an anvil-like plinth. -->
+  <rect width="64" height="64" rx="14" fill="#101726" />
+  <polygon points="32,12 50,26 32,44 14,26" fill="#5b8cff" />
+  <polygon points="32,12 50,26 32,30" fill="#8fb2ff" />
+  <polygon points="32,12 14,26 32,30" fill="#3d66d6" />
+  <polygon points="14,26 32,30 32,44" fill="#2a49a0" />
+  <polygon points="50,26 32,30 32,44" fill="#4065c4" />
+  <rect x="22" y="48" width="20" height="4" rx="2" fill="#3c4a66" />
+</svg>
