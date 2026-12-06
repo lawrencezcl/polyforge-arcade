@@ -161,7 +161,9 @@ export interface OutcomeMetric {
   emphasize?: boolean;
 }
 
-export type OutcomeAction = { id: 'replay' | 'next' | 'exit'; label: string; primary?: boolean } | { id: string; label: string; primary?: boolean };
+export type OutcomeAction =
+  | { id: 'replay' | 'next' | 'exit'; label: string; primary?: boolean }
+  | { id: string; label: string; primary?: boolean };
 
 export interface Outcome {
   kind: 'win' | 'lose' | 'complete';
@@ -195,7 +197,12 @@ export interface InputBinding {
   gamepad?: string[];
   touch?: TouchControl;
   /** Makes this a 1-D axis in -1..1 (keys/buttons give -1 / +1, sticks and triggers give continuous values). */
-  axis?: { negative?: string[]; positive?: string[]; gamepadAxis?: 'left-x' | 'left-y' | 'right-x' | 'right-y'; invert?: boolean };
+  axis?: {
+    negative?: string[];
+    positive?: string[];
+    gamepadAxis?: 'left-x' | 'left-y' | 'right-x' | 'right-y';
+    invert?: boolean;
+  };
 }
 
 export interface InputBindings {
@@ -389,7 +396,12 @@ export type PhysicsEvent =
 export interface PhysicsWorld {
   createBody(desc: BodyDesc): RigidBody;
   removeBody(body: RigidBody): void;
-  raycast(origin: Vec3, direction: Vec3, maxDistance: number, filter?: (body: RigidBody) => boolean): RaycastHit | null;
+  raycast(
+    origin: Vec3,
+    direction: Vec3,
+    maxDistance: number,
+    filter?: (body: RigidBody) => boolean
+  ): RaycastHit | null;
   /** Advances the simulation. The game decides when (and how often) to call it inside `step`. */
   step(dt: number): void;
   /** Callbacks run synchronously after each `step`. Returns an unsubscribe function. */
@@ -489,8 +501,19 @@ export interface LeaderboardEntry {
 
 export interface NetApi {
   readonly online: boolean;
-  submitScore(input: { gameId: string; mode: string; score: number; seed?: number; replay?: unknown }): Promise<{ accepted: boolean; rank?: number }>;
-  leaderboard(input: { gameId: string; mode: string; scope?: 'all' | 'daily' | 'weekly'; limit?: number }): Promise<LeaderboardEntry[]>;
+  submitScore(input: {
+    gameId: string;
+    mode: string;
+    score: number;
+    seed?: number;
+    replay?: unknown;
+  }): Promise<{ accepted: boolean; rank?: number }>;
+  leaderboard(input: {
+    gameId: string;
+    mode: string;
+    scope?: 'all' | 'daily' | 'weekly';
+    limit?: number;
+  }): Promise<LeaderboardEntry[]>;
   dailySeed(gameId: string, dateKey?: string): Promise<number | null>;
 }
 
@@ -519,7 +542,12 @@ export interface Stage {
   /** Image-based lighting from a procedural sky or an equirectangular texture. */
   setEnvironment(env: EnvironmentPreset | { url: string; intensity?: number }): Promise<void>;
   setClearColor(color: THREE.ColorRepresentation, alpha?: number): void;
-  setFog(fog: { color: THREE.ColorRepresentation; near: number; far: number } | { color: THREE.ColorRepresentation; density: number } | null): void;
+  setFog(
+    fog:
+      | { color: THREE.ColorRepresentation; near: number; far: number }
+      | { color: THREE.ColorRepresentation; density: number }
+      | null
+  ): void;
   setShadows(enabled: boolean): void;
   /** Applies a tier: pixel ratio, shadows and the post-processing features that fit it. */
   setQuality(tier: QualityTier): void;
@@ -727,8 +755,4 @@ export interface MountOptions {
   onExit?: () => void;
 }
 
-export {
-  defineGame,
-  validateGameDefinition,
-  validateGameMeta,
-} from './define';
+export { defineGame, validateGameDefinition, validateGameMeta } from './define';

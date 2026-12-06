@@ -14,19 +14,19 @@ Every package is a folder with a single public entry, `src/index.ts`, reachable 
 alias in `tsconfig.base.json` and `tools/aliases.mjs`. Deep imports are forbidden
 (`@polyforge/engine/camera` is not allowed) and enforced by ESLint.
 
-| Alias | Folder | Must export |
-|---|---|---|
-| `@polyforge/game-sdk` | `packages/game-sdk` | All contract types, `COLLISION_GROUPS`, `CONTRACT_VERSION`, `defineGame`, `validateGameDefinition`, `validateGameMeta` |
-| `@polyforge/game-sdk/testing` | — | Headless test doubles (`createMockContext`, `createMockRng`, …). Test files only |
-| `@polyforge/engine` | `packages/engine` | `createStage`, `createCameraRig`, `mountGame`, `createAssetLoader`, `createStore` |
-| `@polyforge/engine-input` | `packages/engine-input` | `createInput` |
-| `@polyforge/engine-audio` | `packages/engine-audio` | `createAudio` |
-| `@polyforge/engine-vfx` | `packages/engine-vfx` | `createFxKit` |
-| `@polyforge/engine-physics` | `packages/engine-physics` | `loadPhysics` and the body helpers listed in §3.5 |
-| `@polyforge/storage` | `packages/storage` | `createSaveStore`, `createSettingsStore`, `Settings` |
-| `@polyforge/rng` | `packages/rng` | `createRng`, `dailySeed`, `dateKey` |
-| `@polyforge/net` | `packages/net` | `createNet` |
-| `@polyforge/ui` | `packages/ui` | `GameHost`, HUD components, `createDefaultServices` |
+| Alias                         | Folder                    | Must export                                                                                                            |
+| ----------------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `@polyforge/game-sdk`         | `packages/game-sdk`       | All contract types, `COLLISION_GROUPS`, `CONTRACT_VERSION`, `defineGame`, `validateGameDefinition`, `validateGameMeta` |
+| `@polyforge/game-sdk/testing` | —                         | Headless test doubles (`createMockContext`, `createMockRng`, …). Test files only                                       |
+| `@polyforge/engine`           | `packages/engine`         | `createStage`, `createCameraRig`, `mountGame`, `createAssetLoader`, `createStore`                                      |
+| `@polyforge/engine-input`     | `packages/engine-input`   | `createInput`                                                                                                          |
+| `@polyforge/engine-audio`     | `packages/engine-audio`   | `createAudio`                                                                                                          |
+| `@polyforge/engine-vfx`       | `packages/engine-vfx`     | `createFxKit`                                                                                                          |
+| `@polyforge/engine-physics`   | `packages/engine-physics` | `loadPhysics` and the body helpers listed in §3.5                                                                      |
+| `@polyforge/storage`          | `packages/storage`        | `createSaveStore`, `createSettingsStore`, `Settings`                                                                   |
+| `@polyforge/rng`              | `packages/rng`            | `createRng`, `dailySeed`, `dateKey`                                                                                    |
+| `@polyforge/net`              | `packages/net`            | `createNet`                                                                                                            |
+| `@polyforge/ui`               | `packages/ui`             | `GameHost`, HUD components, `createDefaultServices`                                                                    |
 
 Dependency direction, strictly one way:
 
@@ -196,16 +196,16 @@ games/<slug>/
 
 ## 5. Ownership
 
-| Workstream | Writes only |
-|---|---|
-| Lead | `packages/game-sdk`, `docs/CONTRACT.md`, `AGENTS.md`, `main`, release merges |
-| Engine | `packages/engine`, `packages/storage`, `packages/rng` |
-| Interaction | `packages/engine-input`, `packages/engine-audio`, `packages/engine-vfx` |
-| Physics | `packages/engine-physics` |
-| Platform | `apps/portal`, `packages/ui`, `packages/net`, `infra/`, `tools/`, `.github/` |
-| Game (<slug>) | `games/<slug>/` and its own `games/<slug>/tests/` |
-| Art pipeline | `art-src/`, and `games/<slug>/assets/` + `games/<slug>/media/` by delivery |
-| Legacy | `apps/legacy/` (bug fixes only until the migration replaces it) |
+| Workstream    | Writes only                                                                  |
+| ------------- | ---------------------------------------------------------------------------- |
+| Lead          | `packages/game-sdk`, `docs/CONTRACT.md`, `AGENTS.md`, `main`, release merges |
+| Engine        | `packages/engine`, `packages/storage`, `packages/rng`                        |
+| Interaction   | `packages/engine-input`, `packages/engine-audio`, `packages/engine-vfx`      |
+| Physics       | `packages/engine-physics`                                                    |
+| Platform      | `apps/portal`, `packages/ui`, `packages/net`, `infra/`, `tools/`, `.github/` |
+| Game (<slug>) | `games/<slug>/` and its own `games/<slug>/tests/`                            |
+| Art pipeline  | `art-src/`, and `games/<slug>/assets/` + `games/<slug>/media/` by delivery   |
+| Legacy        | `apps/legacy/` (bug fixes only until the migration replaces it)              |
 
 Dependencies are frozen: nobody adds or upgrades a dependency without the lead. A workstream
 that needs a contract change stops and reports it instead of working around it.

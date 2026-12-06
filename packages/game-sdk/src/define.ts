@@ -19,15 +19,20 @@ export function validateGameMeta(meta: GameMetaInput): string[] {
   if (!meta.tagline?.trim()) problems.push('meta.tagline is required');
   else if (meta.tagline.length > 80) problems.push('meta.tagline must be at most 80 characters');
   if (!meta.description?.trim()) problems.push('meta.description is required');
-  if (!Array.isArray(meta.howToPlay) || meta.howToPlay.length === 0) problems.push('meta.howToPlay needs at least one step');
-  if (!Array.isArray(meta.controls) || meta.controls.length === 0) problems.push('meta.controls needs at least one entry');
-  if (!CATEGORIES.has(meta.category)) problems.push(`meta.category must be one of ${[...CATEGORIES].join(', ')}`);
-  if (!Array.isArray(meta.modes) || meta.modes.length === 0) problems.push('meta.modes needs at least one mode');
+  if (!Array.isArray(meta.howToPlay) || meta.howToPlay.length === 0)
+    problems.push('meta.howToPlay needs at least one step');
+  if (!Array.isArray(meta.controls) || meta.controls.length === 0)
+    problems.push('meta.controls needs at least one entry');
+  if (!CATEGORIES.has(meta.category))
+    problems.push(`meta.category must be one of ${[...CATEGORIES].join(', ')}`);
+  if (!Array.isArray(meta.modes) || meta.modes.length === 0)
+    problems.push('meta.modes needs at least one mode');
   if (!meta.media?.poster) problems.push('meta.media.poster is required');
   for (const field of ['accent', 'accent2', 'surface'] as const) {
     if (!meta.theme?.[field]) problems.push(`meta.theme.${field} is required`);
   }
-  if (!Array.isArray(meta.devices) || meta.devices.length === 0) problems.push('meta.devices needs at least one entry');
+  if (!Array.isArray(meta.devices) || meta.devices.length === 0)
+    problems.push('meta.devices needs at least one entry');
   return problems;
 }
 

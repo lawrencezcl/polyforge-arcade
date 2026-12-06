@@ -358,9 +358,7 @@ export function createMockRig(stage: Stage, options: { getTrauma?: () => number 
       if (target && followOptions) {
         readTarget();
         const lookOffset = followOptions.lookOffset ?? { x: 0, y: 0, z: 0 };
-        desiredPosition
-          .copy(targetPosition)
-          .add(followOptions.offset);
+        desiredPosition.copy(targetPosition).add(followOptions.offset);
         desiredLookAt.copy(targetPosition).add(lookOffset);
       }
       const ease = snap ? 1 : 1 - Math.exp(-(followOptions?.damping ?? 8) * dt);
@@ -478,7 +476,9 @@ export function createMockContext(options: MockContextOptions = {}): MockContext
 function noPhysics(): PhysicsWorld {
   return new Proxy({} as PhysicsWorld, {
     get: (_target, property) => {
-      throw new Error(`Mock context has no physics. Pass \`physics\`, or declare the game with physics: false (${String(property)})`);
+      throw new Error(
+        `Mock context has no physics. Pass \`physics\`, or declare the game with physics: false (${String(property)})`
+      );
     },
   });
 }
