@@ -3,9 +3,14 @@
 // itself online; Node's bare navigator has no `onLine` and would short-circuit
 // every call to its offline fast-path.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { NetApi } from '@polyforge/game-sdk';
 import { createNet } from './index';
 
 type FetchMock = ReturnType<typeof vi.fn>;
+
+// Assignability lock: createNet's extended submit signature still satisfies
+// the plain SDK NetApi the games receive through GameContext.
+const asNetApi = (net: ReturnType<typeof createNet>): NetApi => net;
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -28,6 +33,8 @@ describe('createNet', () => {
 
   it('reports online from navigator.onLine', () => {
     expect(createNet().online).toBe(true);
+    // The extended client is still a drop-in NetApi.
+    expect(asNetApi(createNet()).online).toBe(true);
     vi.stubGlobal('navigator', { onLine: false });
     expect(createNet().online).toBe(false);
   });
@@ -90,11 +97,19 @@ describe('createNet', () => {
     expect(await impatient.dailySeed('g')).toBeNull();
   });
 
-  it('posts scores as JSON and maps accepted/rank', async () => {
-    fetchMock.mockResolvedValue(jsonResponse({ accepted: true, rank: 3 }));
+  it('posts scores as JSON and maps the enriched accepted result', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({ accepted: true, rank: 3, of: 12, scope: 'daily', improved: false })
+    );
     const net = createNet();
-    const result = await net.submitScore({ gameId: 'mini-golf', mode: 'daily-run', score: 120, seed: 99 });
-    expect(result).toEqual({ accepted: true, rank: 3 });
+    const result = await net.submitScore({
+      gameId: 'mini-golf',
+      mode: 'daily-run',
+      score: 120,
+      scope: 'daily',
+      seed: 99,
+    });
+    expect(result).toEqual({ accepted: true, rank: 3, of: 12, scope: 'daily', improved: false });
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe('/api/scores');
     expect(init.method).toBe('POST');
@@ -102,9 +117,23 @@ describe('createNet', () => {
       gameId: 'mini-golf',
       mode: 'daily-run',
       score: 120,
+      scope: 'daily',
       seed: 99,
     });
     expect((init.headers as Record<string, string>)['Content-Type']).toBe('application/json');
+  });
+
+  it('omits scope from the body when the caller does not choose a board', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({ accepted: true, rank: 1, of: 1, scope: 'all', improved: true })
+    );
+    const net = createNet();
+    await net.submitScore({ gameId: 'g', mode: 'm', score: 1 });
+    expect(JSON.parse(fetchMock.mock.calls[0]?.[1]?.body as string)).toEqual({
+      gameId: 'g',
+      mode: 'm',
+      score: 1,
+    });
   });
 
   it('degrades to accepted:false on rejection, bad schema or JSON garbage', async () => {

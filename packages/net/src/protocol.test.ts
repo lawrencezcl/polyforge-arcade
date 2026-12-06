@@ -4,6 +4,8 @@ import {
   DailySeedResponseSchema,
   HealthResponseSchema,
   LeaderboardResponseSchema,
+  ScoreAcceptedSchema,
+  ScoreRejectedSchema,
   ScoreSubmissionSchema,
   leaderboardSearchParams,
   ENDPOINTS,
@@ -51,15 +53,60 @@ describe('ScoreSubmissionSchema', () => {
       gameId: 'mini-golf',
       mode: 'sprint',
       score: 1,
+      scope: 'weekly',
       seed: 4294967295,
       name: 'abe',
       replay: { frames: [] },
     });
     expect(parsed.success).toBe(true);
-    if (parsed.success) expect(parsed.data).not.toHaveProperty('replay');
+    if (parsed.success) {
+      expect(parsed.data).not.toHaveProperty('replay');
+      expect(parsed.data.scope).toBe('weekly');
+      expect(parsed.data.name).toBe('abe');
+    }
   });
 
-  it('rejects non-kebab-case ids, NaN/Infinity scores and bad names', () => {
+  it('defaults scope to undefined so the server can pick the board', () => {
+    const parsed = ScoreSubmissionSchema.safeParse({ gameId: 'g', mode: 'm', score: 1 });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) expect(parsed.data.scope).toBeUndefined();
+    expect(
+      ScoreSubmissionSchema.safeParse({ gameId: 'g', mode: 'm', score: 1, scope: 'yearly' }).success
+    ).toBe(false);
+  });
+
+  it('cleans display names: trims, collapses whitespace, keeps documented punctuation', () => {
+    const cleaned = (name: string): string | undefined => {
+      const parsed = ScoreSubmissionSchema.safeParse({ gameId: 'g', mode: 'm', score: 1, name });
+      if (!parsed.success) return '<rejected>';
+      return parsed.data.name;
+    };
+    expect(cleaned('  Abe   Smith  ')).toBe('Abe Smith');
+    expect(cleaned("Ada_L. O'Neil?! ")).toBe("Ada_L. O'Neil?!");
+    // Documents that the allowed punctuation alone is fine.
+    expect(cleaned("_-.'!?")).toBe("_-.'!?");
+  });
+
+  it('omits names that are empty after trimming', () => {
+    for (const name of ['', '   ', ' \t\n ']) {
+      const parsed = ScoreSubmissionSchema.safeParse({ gameId: 'g', mode: 'm', score: 1, name });
+      expect(parsed.success, JSON.stringify(name)).toBe(true);
+      if (parsed.success) expect(parsed.data.name).toBeUndefined();
+    }
+  });
+
+  it('rejects names with disallowed characters or too much length', () => {
+    const bad = ['%%%$$$\\/', 'bad<name>', 'a'.repeat(25), 'html<script>alert(1)</script>'];
+    for (const name of bad) {
+      const parsed = ScoreSubmissionSchema.safeParse({ gameId: 'g', mode: 'm', score: 1, name });
+      expect(parsed.success, JSON.stringify(name)).toBe(false);
+    }
+    expect(
+      ScoreSubmissionSchema.safeParse({ gameId: 'g', mode: 'm', score: 1, name: 'a'.repeat(24) }).success
+    ).toBe(true);
+  });
+
+  it('rejects non-kebab-case ids, NaN/Infinity scores and bad seeds', () => {
     const bad = [
       { gameId: 'Mini Golf', mode: 'm', score: 1 },
       { gameId: 'g', mode: '', score: 1 },
@@ -67,12 +114,38 @@ describe('ScoreSubmissionSchema', () => {
       { gameId: 'g', mode: 'm', score: Number.POSITIVE_INFINITY },
       { gameId: 'g', mode: 'm', score: 1, seed: -1 },
       { gameId: 'g', mode: 'm', score: 1, seed: 1.5 },
-      { gameId: 'g', mode: 'm', score: 1, name: '' },
-      { gameId: 'g', mode: 'm', score: 1, name: 'x'.repeat(25) },
     ];
     for (const body of bad) {
       expect(ScoreSubmissionSchema.safeParse(body).success, JSON.stringify(body)).toBe(false);
     }
+  });
+});
+
+describe('score result schemas', () => {
+  it('parses the enriched accepted response with rank, of, scope and improved', () => {
+    const ok = ScoreAcceptedSchema.safeParse({
+      accepted: true,
+      rank: 2,
+      of: 5,
+      scope: 'daily',
+      improved: false,
+    });
+    expect(ok.success).toBe(true);
+    for (const missing of [
+      { accepted: true, rank: 2, of: 5, scope: 'daily' },
+      { accepted: true, rank: 2, scope: 'daily', improved: true },
+      { accepted: true, rank: 2, of: 5, improved: true },
+      { accepted: true, rank: 2, of: 5, scope: 'yearly', improved: true },
+      { accepted: true, rank: 0, of: 5, scope: 'daily', improved: true },
+    ]) {
+      expect(ScoreAcceptedSchema.safeParse(missing).success, JSON.stringify(missing)).toBe(false);
+    }
+  });
+
+  it('keeps the rejected shape optional and small', () => {
+    expect(ScoreRejectedSchema.safeParse({ accepted: false }).success).toBe(true);
+    expect(ScoreRejectedSchema.safeParse({ accepted: false, reason: 'rate limited' }).success).toBe(true);
+    expect(ScoreRejectedSchema.safeParse({ accepted: true }).success).toBe(false);
   });
 });
 

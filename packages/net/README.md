@@ -61,6 +61,7 @@ Body:
   "gameId": "mini-golf-worlds",
   "mode": "daily-run",
   "score": 1234,
+  "scope": "daily",
   "seed": 2874510203,
   "name": "optional display name (<= 24 chars)"
 }
@@ -72,23 +73,39 @@ Body:
   before any game ships.
 - `score`: any finite JSON number; the server rejects values outside the
   mode's `scoreRange` from the catalog.
+- `scope`: which board the returned rank is computed on (`all` / `daily` /
+  `weekly`). Optional; the server defaults to `daily` for modes marked
+  `seeded` and `all` otherwise. The GET endpoint's `daily` / `weekly` boards
+  cover the same UTC day / ISO UTC week.
 - `seed`: required when the mode is marked `seeded`; it must equal
   `dailySeed(gameId, <today UTC>)` computed server-side with
   `packages/game-sdk/src/daily.ts`. Seeds of non-seeded modes are ignored.
-- `name`: optional display name, 1..24 characters; stored as `"anon"` when
-  missing. `replay` is accepted and ignored for now (reserved).
+- `name`: optional display name. It is trimmed, inner whitespace runs are
+  collapsed to one space, and only letters, digits, spaces and
+  `_ - . ' ! ?` are allowed (1..24 characters after cleaning). An empty
+  result after cleaning is treated as omitted; anything else invalid is a
+  `400`. Stored as `"anon"` when omitted. `replay` is accepted and ignored
+  for now (reserved).
+- **One row per player and day**: a client IP hash keeps exactly one row per
+  (game, mode, UTC day). A score that is not better than the stored one is
+  accepted but changes nothing (`improved: false`, the stored row's rank is
+  returned); a better score updates the row in place (`improved: true`).
+  "Better" follows the mode's `scoring` direction; ties do not improve.
 - Rate limit: a sliding one-hour window per client IP **hash**
   (HMAC-SHA256 with the `SALT` secret) and per game. The limit is
   configurable (`RATE_LIMIT_PER_GAME_PER_HOUR`, default 20). Rejected
   attempts count toward the window; the raw IP is never logged or returned.
-- Response `200`: `{ "accepted": true, "rank": 7 }` — `rank` is the position
-  on the all-time board for this game and mode.
+- Response `200`:
+  `{ "accepted": true, "rank": 7, "of": 250, "scope": "daily", "improved": true }`
+  — `rank` is the 1-based position on the board identified by `scope`, `of`
+  the number of entries on that board. `improved: false` means an existing
+  same-day row already covered this score unchanged.
 - Response `200` with `{ "accepted": false, "reason": … }` for soft
   rejections that are the caller's fault but not worth an error status
-  (e.g. duplicate spam below the rate limit window is still 429 — soft
-  rejections are reserved for future policy).
+  (soft rejections are reserved for future policy; every current rejection
+  uses an error status).
 - Errors: `400` invalid body / unknown game or mode / score out of range /
-  seed mismatch, `429` rate limited, `500` storage failure.
+  seed mismatch / bad name, `429` rate limited, `500` storage failure.
 
 ### `GET /api/daily-seed`
 

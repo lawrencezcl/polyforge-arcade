@@ -8,6 +8,7 @@ import { dailySeed } from '../../../packages/game-sdk/src/daily';
 import { handleApi } from '../src/api';
 import { cleanupOldScores } from '../src/cleanup';
 import type { Env } from '../src/env';
+import { ipHash } from '../src/rate';
 import { utcDayKey, utcWeekKey } from '../src/time';
 import { FakeD1, MIGRATION_SQL } from './fakeD1';
 
@@ -53,6 +54,7 @@ vi.mock('../src/catalog.gen.json', () => ({
 
 // Sunday 2026-12-06 12:00 UTC.
 const NOW = Date.UTC(2026, 11, 6, 12, 0, 0);
+const DAY_MS = 86_400_000;
 const DAY = '2026-12-06';
 const WEEK = utcWeekKey(NOW);
 const SEED = dailySeed('demo-golf', DAY);
@@ -178,7 +180,14 @@ describe('POST /api/scores validation', () => {
 
     const right = await postScore(env, { gameId: 'demo-golf', mode: 'daily-run', score: 10, seed: SEED });
     expect(right.status).toBe(200);
-    expect((await right.json()) as { accepted: boolean }).toEqual({ accepted: true, rank: 1 });
+    // Seeded modes default to the daily board.
+    expect((await right.json()) as Record<string, unknown>).toEqual({
+      accepted: true,
+      rank: 1,
+      of: 1,
+      scope: 'daily',
+      improved: true,
+    });
   });
 
   it('accepts seeded=false leaderboard submissions without a seed and returns the rank', async () => {
@@ -194,11 +203,133 @@ describe('POST /api/scores validation', () => {
       WEEK,
       NOW - 1000
     );
+    const better = await postScore(env, { gameId: 'down-hill', mode: 'race', score: 30 }, '10.0.0.1');
+    const worse = await postScore(env, { gameId: 'down-hill', mode: 'race', score: 100 }, '10.0.0.2');
+    // lower is better, scope defaults to all: 30 beats the stored 42 (rank 1); 100 sits behind both.
+    expect((await better.json()) as Record<string, unknown>).toEqual({
+      accepted: true,
+      rank: 1,
+      of: 2,
+      scope: 'all',
+      improved: true,
+    });
+    expect((await worse.json()) as Record<string, unknown>).toEqual({
+      accepted: true,
+      rank: 3,
+      of: 3,
+      scope: 'all',
+      improved: true,
+    });
+  });
+
+  it('computes the rank within the requested scope', async () => {
+    const { db, env } = makeContext();
+    const insert =
+      'INSERT INTO scores (game_id, mode, score, name, ip_hash, day, week, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)';
+    // Same week, earlier day: counts on weekly/all, not on daily.
+    db.run(insert, 'down-hill', 'race', 20, 'early-week', 'h1', '2026-12-01', WEEK, NOW - 4 * DAY_MS);
+    // Last week: counts only on all-time.
+    db.run(insert, 'down-hill', 'race', 10, 'last-week', 'h2', '2026-11-26', '2026-W48', NOW - 10 * DAY_MS);
+
+    // Each post uses a distinct IP so the one-row-per-day rule inserts fresh rows.
+    const weekly = await postScore(
+      env,
+      { gameId: 'down-hill', mode: 'race', score: 30, scope: 'weekly' },
+      '10.0.0.1'
+    );
+    expect((await weekly.json()) as Record<string, unknown>).toEqual({
+      accepted: true,
+      rank: 2,
+      of: 2,
+      scope: 'weekly',
+      improved: true,
+    });
+
+    const daily = await postScore(
+      env,
+      { gameId: 'down-hill', mode: 'race', score: 31, scope: 'daily' },
+      '10.0.0.2'
+    );
+    // The daily board already holds the first post's row (same UTC day).
+    expect((await daily.json()) as Record<string, unknown>).toEqual({
+      accepted: true,
+      rank: 2,
+      of: 2,
+      scope: 'daily',
+      improved: true,
+    });
+
+    const all = await postScore(
+      env,
+      { gameId: 'down-hill', mode: 'race', score: 32, scope: 'all' },
+      '10.0.0.3'
+    );
+    // All-time now holds both earlier fixture rows and both previous posts.
+    expect((await all.json()) as Record<string, unknown>).toEqual({
+      accepted: true,
+      rank: 5,
+      of: 5,
+      scope: 'all',
+      improved: true,
+    });
+  });
+
+  it('keeps one row per ip_hash, game, mode and UTC day', async () => {
+    const { db, env } = makeContext();
+    const rowOf = async (): Promise<{ score: number } | null> =>
+      db
+        .prepare('SELECT score FROM scores WHERE ip_hash = ? AND game_id = ? AND mode = ? AND day = ?')
+        .bind(await ipHash(env, '203.0.113.9'), 'down-hill', 'race', DAY)
+        .first<{ score: number }>();
+
+    const first = await postScore(env, { gameId: 'down-hill', mode: 'race', score: 50 });
+    expect((await first.json()) as Record<string, unknown>).toEqual({
+      accepted: true,
+      rank: 1,
+      of: 1,
+      scope: 'all',
+      improved: true,
+    });
+
+    // Worse score the same day: no insert, the existing row's rank is returned.
+    const stale = await postScore(env, { gameId: 'down-hill', mode: 'race', score: 80 });
+    expect((await stale.json()) as Record<string, unknown>).toEqual({
+      accepted: true,
+      rank: 1,
+      of: 1,
+      scope: 'all',
+      improved: false,
+    });
+    expect(await rowOf()).toEqual({ score: 50 });
+
+    // Better score the same day: the row is updated in place.
     const better = await postScore(env, { gameId: 'down-hill', mode: 'race', score: 30 });
-    const worse = await postScore(env, { gameId: 'down-hill', mode: 'race', score: 100 });
-    // lower is better: 30 beats the stored 42 (rank 1); 100 sits behind both.
-    expect((await better.json()) as { rank: number }).toEqual({ accepted: true, rank: 1 });
-    expect((await worse.json()) as { rank: number }).toEqual({ accepted: true, rank: 3 });
+    expect((await better.json()) as Record<string, unknown>).toEqual({
+      accepted: true,
+      rank: 1,
+      of: 1,
+      scope: 'all',
+      improved: true,
+    });
+    expect(await rowOf()).toEqual({ score: 30 });
+
+    const total = (await db.prepare('SELECT COUNT(*) AS n FROM scores').first<{ n: number }>()) ?? { n: -1 };
+    expect(total.n).toBe(1);
+
+    // A different IP still gets its own row.
+    await postScore(env, { gameId: 'down-hill', mode: 'race', score: 40 }, '198.51.100.7');
+    const after = (await db.prepare('SELECT COUNT(*) AS n FROM scores').first<{ n: number }>()) ?? { n: -1 };
+    expect(after.n).toBe(2);
+  });
+
+  it('cleans the display name before storing it', async () => {
+    const { db, env } = makeContext();
+    await postScore(env, { gameId: 'down-hill', mode: 'race', score: 40, name: '  Ada   L.  ' });
+    const rows = (await db.prepare('SELECT name FROM scores').all<{ name: string }>()).results;
+    expect(rows).toEqual([{ name: 'Ada L.' }]);
+
+    const rejected = await postScore(env, { gameId: 'down-hill', mode: 'race', score: 40, name: 'bad$name' });
+    expect(rejected.status).toBe(400);
   });
 
   it('rate limits per IP hash and game with a sliding window', async () => {
@@ -367,7 +498,6 @@ describe('static assets and SPA fallback', () => {
 describe('scheduled cleanup', () => {
   const insert =
     'INSERT INTO scores (game_id, mode, score, name, ip_hash, day, week, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)';
-  const DAY_MS = 86_400_000;
   const namesIn = (db: FakeD1, gameId: string): Promise<string[]> =>
     db
       .prepare('SELECT name FROM scores WHERE game_id = ? ORDER BY name')
@@ -426,7 +556,12 @@ describe('scheduled cleanup', () => {
 
   it('still prunes stale rate-limit events', async () => {
     const { db } = makeContext();
-    db.run('INSERT INTO rate_events (ip_hash, game_id, at) VALUES (?, ?, ?)', 'h', 'demo-golf', NOW - 3 * 3_600_000);
+    db.run(
+      'INSERT INTO rate_events (ip_hash, game_id, at) VALUES (?, ?, ?)',
+      'h',
+      'demo-golf',
+      NOW - 3 * 3_600_000
+    );
     db.run('INSERT INTO rate_events (ip_hash, game_id, at) VALUES (?, ?, ?)', 'h', 'demo-golf', NOW - 1_000);
 
     await cleanupOldScores(db as unknown as Env['DB'], NOW);

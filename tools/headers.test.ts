@@ -41,8 +41,12 @@ describe('headersFile', () => {
 
   it('gives hashed assets immutable caching and HTML must-revalidate', () => {
     const file = headersFile();
-    expect(file).toContain('/assets/*\n  ! Cache-Control\n  Cache-Control: public, max-age=31556952, immutable');
-    expect(file).toContain('/next/assets/*\n  ! Cache-Control\n  Cache-Control: public, max-age=31556952, immutable');
+    expect(file).toContain(
+      '/assets/*\n  ! Cache-Control\n  Cache-Control: public, max-age=31556952, immutable'
+    );
+    expect(file).toContain(
+      '/next/assets/*\n  ! Cache-Control\n  Cache-Control: public, max-age=31556952, immutable'
+    );
     expect(file).toContain('Cache-Control: public, max-age=0, must-revalidate');
   });
 });

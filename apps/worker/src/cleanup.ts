@@ -19,7 +19,10 @@ const TOP_BOARD_ROWS = 100;
  */
 export async function cleanupOldScores(db: Env['DB'], now: number): Promise<number> {
   const scoreCutoff = now - SCORE_RETENTION_DAYS * 24 * 60 * 60 * 1000;
-  await db.prepare('DELETE FROM rate_events WHERE at < ?').bind(now - RATE_EVENT_RETENTION_MS).run();
+  await db
+    .prepare('DELETE FROM rate_events WHERE at < ?')
+    .bind(now - RATE_EVENT_RETENTION_MS)
+    .run();
 
   let deleted = 0;
   for (const game of catalog.games) {
@@ -28,7 +31,7 @@ export async function cleanupOldScores(db: Env['DB'], now: number): Promise<numb
       // LIMIT is a fixed constant, not user input, so string substitution is safe.
       const top = await db
         .prepare(
-          `SELECT id FROM scores WHERE game_id = ? AND mode = ? ORDER BY ${order}, created_at ASC LIMIT ${TOP_BOARD_ROWS}`,
+          `SELECT id FROM scores WHERE game_id = ? AND mode = ? ORDER BY ${order}, created_at ASC LIMIT ${TOP_BOARD_ROWS}`
         )
         .bind(game.id, mode.id)
         .all<{ id: number }>();

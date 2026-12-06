@@ -85,17 +85,39 @@ export type LeaderboardResponse = z.infer<typeof LeaderboardResponseSchema>;
 // ---------------------------------------------------------------------------
 
 export const SCORE_NAME_MAX = 24;
+/** Letters, digits, spaces and the documented punctuation. */
+const DISPLAY_NAME_PATTERN = /^[A-Za-z0-9 _.'!?-]*$/;
+
+/**
+ * Optional display name: trimmed, inner whitespace collapsed, 1-24 chars of
+ * letters/digits/spaces/`_ - . ' ! ?` after cleaning; an empty result becomes
+ * `undefined` (the caller "omitted" it) instead of an error.
+ */
+export const DisplayNameSchema = z
+  .string()
+  .transform((value) => value.trim().replace(/\s+/g, ' '))
+  .transform((value) => (value === '' ? undefined : value))
+  .refine(
+    (value): value is string | undefined =>
+      value === undefined ||
+      (value.length >= 1 && value.length <= SCORE_NAME_MAX && DISPLAY_NAME_PATTERN.test(value)),
+    {
+      message: `display name must be 1-${SCORE_NAME_MAX} characters of letters, digits, spaces or _ - . ' ! ?`,
+    }
+  );
 
 /**
  * Body of `POST /api/scores`. `seed` is required for modes marked `seeded` in
  * the game catalog and must equal the server-computed daily seed for today
- * (UTC). `name` is an optional display name; the server stores a default when
- * it is missing.
+ * (UTC). `scope` picks the board the rank is computed on; when omitted the
+ * server defaults to `daily` for seeded modes and `all` otherwise. `name` is
+ * an optional display name (cleaned per `DisplayNameSchema`).
  */
 export interface ScoreSubmission {
   gameId: string;
   mode: string;
   score: number;
+  scope?: LeaderboardScope;
   seed?: number;
   name?: string;
 }
@@ -113,15 +135,23 @@ export const ScoreSubmissionSchema = z.object({
     .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'mode must be kebab-case'),
   /** Any finite number; range checking happens against the catalog `scoreRange`. */
   score: z.number().refine(Number.isFinite, 'score must be a finite number'),
+  /** Which board the rank should be computed on. */
+  scope: z.enum(LEADERBOARD_SCOPES).optional(),
   /** uint32, matching `dailySeed()` output. */
   seed: z.number().int().min(0).max(4294967295).optional(),
-  name: z.string().min(1).max(SCORE_NAME_MAX).optional(),
+  name: DisplayNameSchema.optional(),
 });
 
 export const ScoreAcceptedSchema = z.object({
   accepted: z.literal(true),
-  /** 1-based position on the all-time board for this game and mode. */
+  /** 1-based position on the board identified by `scope`. */
   rank: z.number().int().min(1),
+  /** Number of entries on that board (rank <= of). */
+  of: z.number().int().min(1),
+  /** The board the rank was computed on. */
+  scope: z.enum(LEADERBOARD_SCOPES),
+  /** False when an existing same-day row already covered this score unchanged. */
+  improved: z.boolean(),
 });
 
 export const ScoreRejectedSchema = z.object({

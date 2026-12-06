@@ -16,6 +16,7 @@ import {
   ScoreAcceptedSchema,
   ScoreRejectedSchema,
   leaderboardSearchParams,
+  type LeaderboardScope,
 } from './protocol';
 
 export interface CreateNetOptions {
@@ -51,7 +52,39 @@ async function fetchJson(url: string, timeoutMs: number, init?: RequestInit): Pr
   }
 }
 
-export function createNet(options: CreateNetOptions = {}): NetApi {
+/** Extended `submitScore` input: everything in the SDK plus the board scope. */
+export interface SubmitScoreInput {
+  gameId: string;
+  mode: string;
+  score: number;
+  scope?: LeaderboardScope;
+  seed?: number;
+  replay?: unknown;
+}
+
+/**
+ * Wider internal shape of the submit answer. Structurally compatible with the
+ * SDK's `{ accepted; rank? }`, so the result is still a valid `NetApi` answer;
+ * the SDK type just keeps the fields it knows about.
+ */
+export interface SubmitScoreResult {
+  accepted: boolean;
+  rank?: number;
+  of?: number;
+  scope?: LeaderboardScope;
+  improved?: boolean;
+}
+
+/**
+ * `NetApi` with the concrete `submitScore` signature: callers of `createNet`
+ * may pick the board `scope` and read `of` / `scope` / `improved`. Anything
+ * holding the plain SDK `NetApi` keeps working unchanged.
+ */
+export type CreateNet = Omit<NetApi, 'submitScore'> & {
+  submitScore(input: SubmitScoreInput): Promise<SubmitScoreResult>;
+};
+
+export function createNet(options: CreateNetOptions = {}): CreateNet {
   const baseUrl = options.baseUrl ?? '';
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
 
@@ -60,7 +93,7 @@ export function createNet(options: CreateNetOptions = {}): NetApi {
       return detectOnline();
     },
 
-    async submitScore(input): Promise<{ accepted: boolean; rank?: number }> {
+    async submitScore(input: SubmitScoreInput): Promise<SubmitScoreResult> {
       if (!detectOnline()) return { accepted: false };
       let body: string;
       try {
@@ -68,6 +101,7 @@ export function createNet(options: CreateNetOptions = {}): NetApi {
           gameId: input.gameId,
           mode: input.mode,
           score: input.score,
+          ...(input.scope !== undefined ? { scope: input.scope } : {}),
           ...(input.seed !== undefined ? { seed: input.seed } : {}),
           ...(input.replay !== undefined ? { replay: input.replay } : {}),
         });
@@ -80,7 +114,15 @@ export function createNet(options: CreateNetOptions = {}): NetApi {
         body,
       });
       const accepted = ScoreAcceptedSchema.safeParse(data);
-      if (accepted.success) return { accepted: true, rank: accepted.data.rank };
+      if (accepted.success) {
+        return {
+          accepted: true,
+          rank: accepted.data.rank,
+          of: accepted.data.of,
+          scope: accepted.data.scope,
+          improved: accepted.data.improved,
+        };
+      }
       // A structured rejection (429, catalog miss, …) is still "parsed"; both
       // paths degrade to the same client-visible result.
       ScoreRejectedSchema.safeParse(data);
