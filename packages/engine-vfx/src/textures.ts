@@ -102,16 +102,14 @@ export const createChipTexture = (): THREE.Texture =>
   }) ?? WHITE_FALLBACK();
 
 /**
- * Soft-pool atlas, 2×1 halves addressed through the per-instance `aUvHalf`:
- * left = dust/smoke puff (round feathered blob modulated by low-frequency
- * noise, so dense clouds look like fog rather than soap bubbles), right =
- * liquid drop (round body with an off-centre highlight and a shaded bottom).
+ * Dust/smoke puff: a round feathered blob modulated by low-frequency noise, so
+ * dense clouds read as fog rather than soap bubbles. Independent texture on
+ * purpose — sharing an atlas with the drop made bilinear filtering (and mips)
+ * bleed across the seam and draw a hard vertical edge on the puff.
  */
-export const createSoftAtlasTexture = (): THREE.Texture =>
-  with2dContext(128, 64, (ctx) => {
-    ctx.clearRect(0, 0, 128, 64);
-
-    // --- left half: puff (fog blob with mottled density) -----------------------
+export const createPuffTexture = (): THREE.Texture =>
+  with2dContext(64, 64, (ctx) => {
+    ctx.clearRect(0, 0, 64, 64);
     const puffBase = ctx.createRadialGradient(32, 32, 0, 32, 32, 30);
     puffBase.addColorStop(0, 'rgba(255,255,255,0.85)');
     puffBase.addColorStop(0.5, 'rgba(255,255,255,0.5)');
@@ -131,60 +129,57 @@ export const createSoftAtlasTexture = (): THREE.Texture =>
       ctx.fillRect(hx - 20, hy - 20, 40, 40);
     }
     ctx.globalCompositeOperation = 'source-over';
-    // Enforce the round envelope over the left half.
+    // Enforce the round feathered envelope.
     const puffMask = ctx.createRadialGradient(32, 32, 8, 32, 32, 31);
     puffMask.addColorStop(0, 'rgba(0,0,0,1)');
     puffMask.addColorStop(0.7, 'rgba(0,0,0,1)');
     puffMask.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.globalCompositeOperation = 'destination-in';
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, 0, 64, 64);
-    ctx.clip();
     ctx.fillStyle = puffMask;
     ctx.fillRect(0, 0, 64, 64);
-    ctx.restore();
     ctx.globalCompositeOperation = 'source-over';
+  }) ?? WHITE_FALLBACK();
 
-    // --- right half: drop (round body, off-centre highlight, shaded bottom) ----
-    const dropBody = ctx.createRadialGradient(96, 30, 4, 96, 32, 26);
+/**
+ * Liquid drop: round body, off-centre specular highlight, shaded bottom rim.
+ * Its own standalone texture, for the same seam-bleed reason as the puff.
+ */
+export const createDropTexture = (): THREE.Texture =>
+  with2dContext(64, 64, (ctx) => {
+    ctx.clearRect(0, 0, 64, 64);
+    const dropBody = ctx.createRadialGradient(32, 30, 4, 32, 32, 26);
     dropBody.addColorStop(0, 'rgba(255,255,255,1)');
     dropBody.addColorStop(0.65, 'rgba(255,255,255,0.9)');
     dropBody.addColorStop(1, 'rgba(255,255,255,0.55)');
     ctx.fillStyle = dropBody;
     ctx.beginPath();
-    ctx.arc(96, 32, 26, 0, Math.PI * 2);
+    ctx.arc(32, 32, 26, 0, Math.PI * 2);
     ctx.fill();
     // Off-centre specular highlight, slightly up-left of centre.
-    const highlight = ctx.createRadialGradient(88, 24, 0, 88, 24, 10);
+    const highlight = ctx.createRadialGradient(24, 24, 0, 24, 24, 10);
     highlight.addColorStop(0, 'rgba(255,255,255,1)');
     highlight.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = highlight;
     ctx.beginPath();
-    ctx.arc(88, 24, 10, 0, Math.PI * 2);
+    ctx.arc(24, 24, 10, 0, Math.PI * 2);
     ctx.fill();
     // Slightly darker lower rim gives the droplet volume.
-    const rim = ctx.createRadialGradient(100, 42, 2, 100, 42, 14);
+    const rim = ctx.createRadialGradient(36, 42, 2, 36, 42, 14);
     rim.addColorStop(0, 'rgba(0,0,0,0.14)');
     rim.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.globalCompositeOperation = 'destination-out';
     ctx.fillStyle = rim;
     ctx.beginPath();
-    ctx.arc(100, 42, 14, 0, Math.PI * 2);
+    ctx.arc(36, 42, 14, 0, Math.PI * 2);
     ctx.fill();
     ctx.globalCompositeOperation = 'source-over';
-    // Feather the drop edge.
-    const dropMask = ctx.createRadialGradient(96, 32, 20, 96, 32, 27);
+    // Feather the edge so the silhouette stays soft under bilinear filtering.
+    const dropMask = ctx.createRadialGradient(32, 32, 20, 32, 32, 27);
     dropMask.addColorStop(0, 'rgba(0,0,0,1)');
     dropMask.addColorStop(0.85, 'rgba(0,0,0,0.85)');
     dropMask.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.globalCompositeOperation = 'destination-in';
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(64, 0, 64, 64);
-    ctx.clip();
     ctx.fillStyle = dropMask;
-    ctx.fillRect(64, 0, 64, 64);
-    ctx.restore();
+    ctx.fillRect(0, 0, 64, 64);
     ctx.globalCompositeOperation = 'source-over';
   }) ?? WHITE_FALLBACK();

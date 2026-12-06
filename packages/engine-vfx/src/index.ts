@@ -1,12 +1,13 @@
 /**
  * Polyforge Kit — VFX engine.
  *
- * Implements the SDK `FxKit`: pooled billboard particles in three pools
+ * Implements the SDK `FxKit`: pooled billboard particles in four pools
  * (additive glow sparks that stretch into velocity streaks, normal-blend
- * confetti/debris chips, and a soft pool for puffs of dust and liquid drops),
- * trauma-based screen shake, hit-stop and a full-screen flash layer. Trauma and
- * hit-stop decay is bit-compatible with `createMockFx` in
- * `@polyforge/game-sdk/testing`, so tests and the runtime can swap the two.
+ * confetti/debris chips, dust/smoke puffs and liquid drops — the last two in
+ * separate pools so each keeps its own standalone texture), trauma-based
+ * screen shake, hit-stop and a full-screen flash layer. Trauma and hit-stop
+ * decay is bit-compatible with `createMockFx` in `@polyforge/game-sdk/testing`,
+ * so tests and the runtime can swap the two.
  *
  * Extended beyond the contract (additive, see README):
  * - `setQuality(tier)` resizes the pools (high 1024 / medium 512 / low 256 total).
@@ -23,7 +24,12 @@ import {
   createSparkMaterial,
 } from './particles';
 import type { BurstSampleOptions } from './particles';
-import { createChipTexture, createSoftAtlasTexture, createSparkStreakTexture } from './textures';
+import {
+  createChipTexture,
+  createDropTexture,
+  createPuffTexture,
+  createSparkStreakTexture,
+} from './textures';
 
 export interface FxKitBurstOptions extends BurstOptions {
   /**
@@ -39,8 +45,8 @@ export interface FxKitExtras {
   setQuality(tier: QualityTier): void;
   /** The tier currently applied. */
   readonly quality: QualityTier;
-  /** The three particle pools, for advanced effects and debugging. */
-  readonly pools: { sparks: ParticlePool; chips: ParticlePool; soft: ParticlePool };
+  /** The four particle pools, for advanced effects and debugging. */
+  readonly pools: { sparks: ParticlePool; chips: ParticlePool; puffs: ParticlePool; drops: ParticlePool };
 }
 
 export interface FxKitOptions {
@@ -52,9 +58,10 @@ export interface FxKitOptions {
 const TIER_CAPACITY: Record<QualityTier, number> = { high: 1024, medium: 512, low: 256 };
 /** Spawn-count multiplier per tier on top of the smaller pools. */
 const TIER_SPAWN_SCALE: Record<QualityTier, number> = { high: 1, medium: 0.6, low: 0.35 };
-/** Share of instances given to each pool; the soft pool absorbs the rest. */
+/** Share of instances given to each pool (puffs + drops split the soft share). */
 const SPARK_SHARE = 0.5;
 const CHIP_SHARE = 0.25;
+const PUFF_SHARE = 0.125;
 /** Share of a `'mix'` burst given to sparks (the rest goes to chips). */
 const MIX_SPARK_SHARE = 0.6;
 /** Composition of a `'drop'` splash: big drops + scattered drops + mist. */
@@ -68,20 +75,22 @@ export function createFxKit(stage: Stage, options: FxKitOptions): FxKit & FxKitE
   let tier: QualityTier = stage.quality ?? 'high';
   let sparkPool: ParticlePool | null = null;
   let chipPool: ParticlePool | null = null;
-  let softPool: ParticlePool | null = null;
+  let puffPool: ParticlePool | null = null;
+  let dropPool: ParticlePool | null = null;
   const flash = createFlashLayer(options.overlay, reducedMotion);
   let trauma = 0;
   let hitStopRemaining = 0;
 
   const disposePools = (): void => {
-    for (const pool of [sparkPool, chipPool, softPool]) {
+    for (const pool of [sparkPool, chipPool, puffPool, dropPool]) {
       if (!pool) continue;
       stage.root.remove(pool.mesh);
       pool.dispose();
     }
     sparkPool = null;
     chipPool = null;
-    softPool = null;
+    puffPool = null;
+    dropPool = null;
   };
 
   const buildPools = (): void => {
@@ -89,17 +98,22 @@ export function createFxKit(stage: Stage, options: FxKitOptions): FxKit & FxKitE
     const capacity = TIER_CAPACITY[tier];
     const sparkCapacity = Math.round(capacity * SPARK_SHARE);
     const chipCapacity = Math.round(capacity * CHIP_SHARE);
+    const puffCapacity = Math.round(capacity * PUFF_SHARE);
+    // Separate pools (not one atlas-sharing soft pool): a shared atlas made
+    // bilinear filtering bleed across the seam into a hard vertical edge.
     sparkPool = new ParticlePool(sparkCapacity, createSparkMaterial(createSparkStreakTexture()), 'spark');
     chipPool = new ParticlePool(chipCapacity, createChipMaterial(createChipTexture()), 'chip');
-    softPool = new ParticlePool(
-      capacity - sparkCapacity - chipCapacity,
-      createSoftMaterial(createSoftAtlasTexture()),
-      ['puff', 'drop']
+    puffPool = new ParticlePool(puffCapacity, createSoftMaterial(createPuffTexture()), 'puff');
+    dropPool = new ParticlePool(
+      capacity - sparkCapacity - chipCapacity - puffCapacity,
+      createSoftMaterial(createDropTexture()),
+      'drop'
     );
     chipPool.mesh.renderOrder = 9;
-    softPool.mesh.renderOrder = 9;
+    puffPool.mesh.renderOrder = 9;
+    dropPool.mesh.renderOrder = 9;
     sparkPool.mesh.renderOrder = 10;
-    stage.root.add(softPool.mesh, chipPool.mesh, sparkPool.mesh);
+    stage.root.add(dropPool.mesh, puffPool.mesh, chipPool.mesh, sparkPool.mesh);
   };
   buildPools();
 
@@ -120,7 +134,7 @@ export function createFxKit(stage: Stage, options: FxKitOptions): FxKit & FxKitE
         return;
       }
       if (material === 'puff') {
-        softPool?.spawn(sample, total, 'puff');
+        puffPool?.spawn(sample, total, 'puff');
         return;
       }
       if (material === 'drop') {
@@ -130,17 +144,17 @@ export function createFxKit(stage: Stage, options: FxKitOptions): FxKit & FxKitE
         const big = Math.round(total * DROP_BIG_SHARE);
         const small = Math.round(total * DROP_SMALL_SHARE);
         const mist = Math.max(0, total - big - small);
-        softPool?.spawn(
+        dropPool?.spawn(
           { ...sample, size: base * 1.6, spread: clamp01(opts.spread ?? 0.5) * 0.5 },
           big,
           'drop'
         );
-        softPool?.spawn(
+        dropPool?.spawn(
           { ...sample, size: base * 0.75, spread: clamp01((opts.spread ?? 0.5) * 1.6 + 0.2) },
           small,
           'drop'
         );
-        softPool?.spawn(
+        puffPool?.spawn(
           {
             ...sample,
             size: base * 2.4,
@@ -186,7 +200,8 @@ export function createFxKit(stage: Stage, options: FxKitOptions): FxKit & FxKitE
       trauma = Math.max(0, trauma - dt * 2);
       hitStopRemaining = Math.max(0, hitStopRemaining - dt);
       flash.update(dt);
-      if (softPool) softPool.update(dt, stage.camera.quaternion);
+      if (dropPool) dropPool.update(dt, stage.camera.quaternion);
+      if (puffPool) puffPool.update(dt, stage.camera.quaternion);
       if (chipPool) chipPool.update(dt, stage.camera.quaternion);
       if (sparkPool) sparkPool.update(dt, stage.camera.quaternion);
     },
@@ -206,7 +221,7 @@ export function createFxKit(stage: Stage, options: FxKitOptions): FxKit & FxKitE
   };
   Object.defineProperty(withExtras, 'quality', { get: () => tier });
   Object.defineProperty(withExtras, 'pools', {
-    get: () => ({ sparks: sparkPool, chips: chipPool, soft: softPool }),
+    get: () => ({ sparks: sparkPool, chips: chipPool, puffs: puffPool, drops: dropPool }),
   });
   return withExtras;
 }

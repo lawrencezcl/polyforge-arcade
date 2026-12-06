@@ -53,8 +53,6 @@ interface StyleProfile {
   grow?: { start: number; target: [number, number] };
   /** Per-particle alpha curve (soft pool; patched material). */
   alpha?: { cap: number; flatUntil: number };
-  /** Texture-atlas x offset (0 = puff half, 0.5 = drop half). */
-  uvHalf?: number;
   /** Stretches along the screen-space velocity direction. */
   stretch?: { factor: number; max: number };
 }
@@ -84,7 +82,6 @@ export const STYLE_PROFILES: Readonly<Record<ParticleStyle, StyleProfile>> = {
     colorJitter: 1.1,
     grow: { start: 0.55, target: [1.8, 2.4] },
     alpha: { cap: 0.45, flatUntil: 0.4 },
-    uvHalf: 0,
     defaults: [0xd9c7a3, 0xcfc8bc, 0xa8977d],
   },
   // Liquid droplets: round with an off-centre highlight, gravity-driven.
@@ -93,7 +90,6 @@ export const STYLE_PROFILES: Readonly<Record<ParticleStyle, StyleProfile>> = {
     drag: 0.6,
     colorJitter: 1.05,
     alpha: { cap: 0.9, flatUntil: 0.6 },
-    uvHalf: 0.5,
     defaults: [0xe8f7ff, 0x9fdbf7, 0x5fb9e6],
   },
 };
@@ -110,7 +106,6 @@ export interface ParticleDebugState {
   age: number;
   lifetime: number;
   alpha: number;
-  uvHalf: number;
   style: ParticleStyle;
   alive: boolean;
 }
@@ -145,7 +140,6 @@ export class ParticlePool {
   private readonly blue: Float32Array;
   private readonly alive: Uint8Array;
   private readonly alphaAttr: THREE.InstancedBufferAttribute;
-  private readonly uvAttr: THREE.InstancedBufferAttribute;
   private cursor = 0;
   private activeCount = 0;
 
@@ -198,9 +192,6 @@ export class ParticlePool {
     this.alphaAttr = new THREE.InstancedBufferAttribute(new Float32Array(capacity).fill(1), 1);
     this.alphaAttr.name = 'aAlpha';
     geometry.setAttribute('aAlpha', this.alphaAttr);
-    this.uvAttr = new THREE.InstancedBufferAttribute(new Float32Array(capacity), 1);
-    this.uvAttr.name = 'aUvHalf';
-    geometry.setAttribute('aUvHalf', this.uvAttr);
     this.mesh.frustumCulled = false;
     const zero = this.matrix.makeScale(0, 0, 0);
     for (let i = 0; i < capacity; i++) this.mesh.setMatrixAt(i, zero);
@@ -367,7 +358,6 @@ export class ParticlePool {
     this.mesh.instanceMatrix.needsUpdate = true;
     if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
     this.alphaAttr.needsUpdate = true;
-    this.uvAttr.needsUpdate = true;
   }
 
   dispose(): void {
@@ -382,7 +372,6 @@ export class ParticlePool {
   debugState(index: number): ParticleDebugState {
     const styleIndex = this.slotStyle[index] ?? 0;
     const alphaArray = this.alphaAttr.array as Float32Array;
-    const uvArray = this.uvAttr.array as Float32Array;
     return {
       x: this.px[index] ?? 0,
       y: this.py[index] ?? 0,
@@ -393,7 +382,6 @@ export class ParticlePool {
       age: this.age[index] ?? 0,
       lifetime: this.lifetime[index] ?? 0,
       alpha: alphaArray[index] ?? 0,
-      uvHalf: uvArray[index] ?? 0,
       style: this.styles[styleIndex] ?? this.primary,
       alive: this.alive[index] === 1,
     };
@@ -439,7 +427,6 @@ export class ParticlePool {
     this.red[i] = init.color.r;
     this.green[i] = init.color.g;
     this.blue[i] = init.color.b;
-    (this.uvAttr.array as Float32Array)[i] = STYLE_PROFILES[style].uvHalf ?? 0;
     if (!this.alive[i]) {
       this.alive[i] = 1;
       this.activeCount++;
@@ -506,10 +493,12 @@ export const createChipMaterial = (map: THREE.Texture): THREE.MeshBasicMaterial 
   });
 
 /**
- * Soft-pool material: reads the per-instance `aAlpha` (puff fade curve) and
- * remaps the map UV into the requested half of the 2×1 atlas (`aUvHalf`:
- * 0 = puff half, 0.5 = drop half). Patching a MeshBasicMaterial keeps fog and
- * colour management; `customProgramCacheKey` keeps the patched program stable.
+ * Soft-pool material: reads the per-instance `aAlpha` so puffs can fade out
+ * while growing (instance colour alone cannot express per-particle opacity on
+ * a normal-blended material). Each soft style gets its own material instance
+ * and its own standalone texture — never a shared atlas, which bled a hard
+ * seam edge under bilinear filtering. Patching a MeshBasicMaterial keeps fog
+ * and colour management; `customProgramCacheKey` keeps the program stable.
  */
 export const createSoftMaterial = (map: THREE.Texture): THREE.MeshBasicMaterial => {
   const material = new THREE.MeshBasicMaterial({
@@ -520,18 +509,12 @@ export const createSoftMaterial = (map: THREE.Texture): THREE.MeshBasicMaterial 
   });
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
-      .replace(
-        '#include <common>',
-        '#include <common>\nattribute float aAlpha;\nattribute float aUvHalf;\nvarying float vAlpha;'
-      )
-      .replace(
-        '#include <uv_vertex>',
-        '#include <uv_vertex>\n#ifdef USE_MAP\n\tvMapUv = vec2(uv.x * 0.5 + aUvHalf, uv.y);\n#endif\n\tvAlpha = aAlpha;'
-      );
+      .replace('#include <common>', '#include <common>\nattribute float aAlpha;\nvarying float vAlpha;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvAlpha = aAlpha;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vAlpha;')
       .replace('#include <alphamap_fragment>', '#include <alphamap_fragment>\n\tdiffuseColor.a *= vAlpha;');
   };
-  material.customProgramCacheKey = () => 'polyforge-soft-particles';
+  material.customProgramCacheKey = () => 'polyforge-soft-alpha';
   return material;
 };

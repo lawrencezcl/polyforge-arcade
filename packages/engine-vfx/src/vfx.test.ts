@@ -12,13 +12,14 @@ import {
 } from './particles';
 import type { ParticleInit } from './particles';
 import type { FxKitBurstOptions } from './index';
+import { createDropTexture, createPuffTexture } from './textures';
 
 /** A kit typed with the additive extras createFxKit really returns. */
 type RealFxKit = Omit<FxKit, 'burst'> & {
   burst(opts: FxKitBurstOptions): void;
   setQuality(tier: 'low' | 'medium' | 'high'): void;
   readonly quality: 'low' | 'medium' | 'high';
-  readonly pools: { sparks: ParticlePool; chips: ParticlePool; soft: ParticlePool };
+  readonly pools: { sparks: ParticlePool; chips: ParticlePool; puffs: ParticlePool; drops: ParticlePool };
 };
 
 const makeKit = (reducedMotion = false): { fx: RealFxKit; stage: ReturnType<typeof createMockStage> } => {
@@ -163,8 +164,8 @@ describe('ParticlePool', () => {
     pool.dispose();
   });
 
-  it('drops use the water palette and their atlas half', () => {
-    const pool = new ParticlePool(4, createSoftMaterial(new THREE.Texture()), ['puff', 'drop'], () => 0.5);
+  it('drops use the water palette', () => {
+    const pool = new ParticlePool(4, createSoftMaterial(new THREE.Texture()), 'drop', () => 0.5);
     pool.spawn({ position: { x: 0, y: 0, z: 0 } }, 3, 'drop');
     const expected = DROP_DEFAULT_COLORS.map((hex) => new THREE.Color(hex));
     for (let i = 0; i < 3; i++) {
@@ -174,11 +175,29 @@ describe('ParticlePool', () => {
           Math.abs(c.r - color.r) < 0.02 && Math.abs(c.g - color.g) < 0.02 && Math.abs(c.b - color.b) < 0.02
       );
       expect(matches, `slot ${i}`).toBe(true);
-      expect(pool.debugState(i).uvHalf).toBe(0.5); // drop half of the atlas
+      expect(pool.debugState(i).style).toBe('drop');
     }
-    pool.spawn({ position: { x: 0, y: 0, z: 0 } }, 1, 'puff');
-    expect(pool.debugState(3).uvHalf).toBe(0); // puff half of the atlas
     pool.dispose();
+  });
+
+  it('puffs and drops each own a standalone texture (no shared atlas seam)', () => {
+    // The 2×1 soft atlas once bled a hard vertical edge across the seam via
+    // bilinear filtering; these assertions lock in the fix.
+    // Two fresh instances never share a texture object or canvas…
+    const puffA = createPuffTexture();
+    const dropA = createDropTexture();
+    const puffB = createPuffTexture();
+    const dropB = createDropTexture();
+    expect(puffA).not.toBe(dropA); // different texture objects…
+    expect(puffA.image).not.toBe(dropA.image); // …backed by different canvases
+    expect(puffA).not.toBe(puffB);
+    expect(dropA).not.toBe(dropB);
+    // And the two soft pools never share one map.
+    const puffMaterial = createSoftMaterial(puffA);
+    const dropMaterial = createSoftMaterial(dropA);
+    expect(puffMaterial.map).not.toBe(dropMaterial.map);
+    puffMaterial.dispose();
+    dropMaterial.dispose();
   });
 });
 
@@ -188,7 +207,8 @@ describe('createFxKit', () => {
     fx.burst({ position: { x: 0, y: 0, z: 0 }, count: 24 });
     expect(fx.pools.sparks.active).toBe(15); // ceil(24 * 0.6)
     expect(fx.pools.chips.active).toBe(9); // floor(24 * 0.4)
-    expect(fx.pools.soft.active).toBe(0);
+    expect(fx.pools.puffs.active).toBe(0);
+    expect(fx.pools.drops.active).toBe(0);
     fx.dispose();
   });
 
@@ -200,7 +220,8 @@ describe('createFxKit', () => {
     fx.burst({ position: { x: 0, y: 0, z: 0 }, count: 6, material: 'spark' });
     expect(fx.pools.sparks.active).toBe(6);
     fx.burst({ position: { x: 0, y: 0, z: 0 }, count: 20, material: 'puff' });
-    expect(fx.pools.soft.active).toBe(20);
+    expect(fx.pools.puffs.active).toBe(20);
+    expect(fx.pools.drops.active).toBe(0);
     expect(fx.pools.sparks.active).toBe(6); // untouched by the puff burst
     fx.dispose();
   });
@@ -210,16 +231,10 @@ describe('createFxKit', () => {
     fx.burst({ position: { x: 0, y: 0, z: 0 }, count: 40, material: 'drop' });
     expect(fx.pools.sparks.active).toBe(0);
     expect(fx.pools.chips.active).toBe(0);
-    expect(fx.pools.soft.active).toBe(40);
-    const soft = fx.pools.soft;
-    let drops = 0;
-    let mist = 0;
-    for (let i = 0; i < 40; i++) {
-      if (soft.debugState(i).uvHalf === 0.5) drops++;
-      else mist++;
-    }
-    expect(drops).toBe(28); // round(40*0.25) + round(40*0.45)
-    expect(mist).toBe(12); // the rest, spawned as water-tinted puffs
+    // 28 droplets in the drop pool (round(40*0.25) + round(40*0.45))…
+    expect(fx.pools.drops.active).toBe(28);
+    // …and the rest as water-tinted puffs in the puff pool.
+    expect(fx.pools.puffs.active).toBe(12);
     fx.dispose();
   });
 
@@ -231,27 +246,29 @@ describe('createFxKit', () => {
     fx.dispose();
   });
 
-  it('scales spawn counts and pool sizes by the quality tier (50/25/25)', () => {
+  it('scales spawn counts and pool sizes by the quality tier (50/25/12.5/12.5)', () => {
     const { fx, stage } = makeKit();
     fx.setQuality('low');
     const meshes = stage.root.children.filter(
       (child): child is THREE.InstancedMesh => (child as THREE.InstancedMesh).isInstancedMesh === true
     );
-    expect(meshes.length).toBe(3);
+    expect(meshes.length).toBe(4);
     const capacities = meshes.map((mesh) => mesh.count).sort((a, b) => b - a);
-    expect(capacities).toEqual([128, 64, 64]); // 50% / 25% / 25% of 256
+    expect(capacities).toEqual([128, 64, 32, 32]); // 50% / 25% / 12.5% / 12.5% of 256
     fx.burst({ position: { x: 0, y: 0, z: 0 }, count: 24 });
-    expect(fx.pools.sparks.active + fx.pools.chips.active + fx.pools.soft.active).toBe(8); // round(24 * 0.35)
+    expect(
+      fx.pools.sparks.active + fx.pools.chips.active + fx.pools.puffs.active + fx.pools.drops.active
+    ).toBe(8); // round(24 * 0.35)
     fx.dispose();
   });
 
-  it('allocates the high tier across the three pools', () => {
+  it('allocates the high tier across the four pools', () => {
     const { fx, stage } = makeKit();
     const meshes = stage.root.children.filter(
       (child): child is THREE.InstancedMesh => (child as THREE.InstancedMesh).isInstancedMesh === true
     );
     const capacities = meshes.map((mesh) => mesh.count).sort((a, b) => b - a);
-    expect(capacities).toEqual([512, 256, 256]); // 50% / 25% / 25% of 1024
+    expect(capacities).toEqual([512, 256, 128, 128]); // 50% / 25% / 12.5% / 12.5% of 1024
     fx.dispose();
   });
 
@@ -262,7 +279,9 @@ describe('createFxKit', () => {
     expect(fx.pools.sparks.active).toBeLessThanOrEqual(fx.pools.sparks.capacityUsed);
     expect(fx.pools.chips.active).toBeLessThanOrEqual(fx.pools.chips.capacityUsed);
     fx.burst({ position: { x: 0, y: 0, z: 0 }, count: 5000, material: 'puff' });
-    expect(fx.pools.soft.active).toBeLessThanOrEqual(fx.pools.soft.capacityUsed);
+    expect(fx.pools.puffs.active).toBeLessThanOrEqual(fx.pools.puffs.capacityUsed);
+    fx.burst({ position: { x: 0, y: 0, z: 0 }, count: 5000, material: 'drop' });
+    expect(fx.pools.drops.active).toBeLessThanOrEqual(fx.pools.drops.capacityUsed);
     fx.dispose();
   });
 
@@ -314,9 +333,11 @@ describe('createFxKit', () => {
   it('animates particles every update and clears the stage on dispose', () => {
     const { fx, stage } = makeKit();
     fx.burst({ position: { x: 0, y: 1, z: 0 }, count: 10 });
-    expect(stage.root.children.length).toBe(3);
+    expect(stage.root.children.length).toBe(4);
     fx.update(1 / 60);
-    expect(fx.pools.sparks.active + fx.pools.chips.active + fx.pools.soft.active).toBeGreaterThan(0);
+    const totalActive =
+      fx.pools.sparks.active + fx.pools.chips.active + fx.pools.puffs.active + fx.pools.drops.active;
+    expect(totalActive).toBeGreaterThan(0);
     fx.dispose();
     expect(stage.root.children.length).toBe(0);
     // A disposed kit keeps tolerating calls.

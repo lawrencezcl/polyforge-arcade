@@ -24,15 +24,20 @@ fx.flash('#fff3c4', 0.2, 0.15);
 
 ## Pools and materials
 
-Three `InstancedMesh` pools, one draw call each (per tier: high 1024 / medium
-512 / low 256 total instances, split 50% sparks / 25% chips / 25% soft; the
-spawn counts additionally scale by 1 / 0.6 / 0.35 per tier):
+Four `InstancedMesh` pools, one draw call each (per tier: high 1024 / medium
+512 / low 256 total instances, split 50% sparks / 25% chips / 12.5% puffs /
+12.5% drops; the spawn counts additionally scale by 1 / 0.6 / 0.35 per tier):
 
-| Pool     | Blending | Texture                                                              | Fade                                     |
-| -------- | -------- | -------------------------------------------------------------------- | ---------------------------------------- |
-| `sparks` | additive | round envelope with a hot head → dim tail                            | colour darkens to black = invisible      |
-| `chips`  | normal   | shaded rounded slab                                                  | shrinks out over the last 40% of life    |
-| `soft`   | normal   | 2×1 atlas: noise-modulated fog blob / drop with off-centre highlight | per-particle alpha (instanced attribute) |
+| Pool     | Blending | Texture                                                   | Fade                                     |
+| -------- | -------- | --------------------------------------------------------- | ---------------------------------------- |
+| `sparks` | additive | round envelope with a hot head → dim tail                 | colour darkens to black = invisible      |
+| `chips`  | normal   | shaded rounded slab                                       | shrinks out over the last 40% of life    |
+| `puffs`  | normal   | noise-modulated feathered fog blob (standalone texture)   | per-particle alpha (instanced attribute) |
+| `drops`  | normal   | round drop with off-centre highlight (standalone texture) | per-particle alpha (instanced attribute) |
+
+Puffs and drops deliberately use two standalone textures and two pools — an
+earlier shared 2×1 atlas made bilinear filtering (and mips) bleed across the
+seam and drew a hard vertical edge on the puff. A lock test keeps it that way.
 
 Particles live in ring buffers — the oldest is recycled when a pool is full.
 Every frame each alive instance is billboarded; chips additionally roll around
@@ -50,13 +55,13 @@ individual scatter around them; `direction` aims the cone (default up).
 | `'mix'`    | sparks + chips | The standard impact: 60% velocity-stretched sparks, 40% debris chips.                                                                                                       | ember golds + stone neutrals              |
 | `'spark'`  | sparks         | Metal hits, laser bursts, embers.                                                                                                                                           | `#FFD27D #FFB347 #FFF3C4 #FF8A3D #FFF6E0` |
 | `'chip'`   | chips          | Confetti, splintering wood, shell casings.                                                                                                                                  | `#E8E2D4 #C9B8A0 #8F8577 #5C554B`         |
-| `'puff'`   | soft           | Dust, smoke, sand: slow, high drag, slight upward drift, size grows ~1.8–2.4× over life, alpha flat then fades over the last 60%, capped at 0.45 so clouds build up softly. | `#D9C7A3 #CFC8BC #A8977D`                 |
-| `'drop'`   | soft           | Water and liquids: one call composes ~25% big drops up the main column + ~45% small drops scattering + the rest as water-tinted mist puffs.                                 | `#E8F7FF #9FDBF7 #5FB9E6`                 |
+| `'puff'`   | puffs          | Dust, smoke, sand: slow, high drag, slight upward drift, size grows ~1.8–2.4× over life, alpha flat then fades over the last 60%, capped at 0.45 so clouds build up softly. | `#D9C7A3 #CFC8BC #A8977D`                 |
+| `'drop'`   | drops + puffs  | Water and liquids: one call composes ~25% big drops up the main column + ~45% small drops scattering + the rest as water-tinted mist puffs.                                 | `#E8F7FF #9FDBF7 #5FB9E6`                 |
 
 Additive beyond the contract:
 
 - `fx.setQuality(tier)` applies a tier at runtime (rebuilds the pools).
-- `fx.pools` exposes the three `ParticlePool`s (each has `.active`,
+- `fx.pools` exposes the four `ParticlePool`s (each has `.active`,
   `.capacityUsed`, `.spawn(opts, count, style)`, `.spawnRaw()`,
   `.debugState(i)`, `.debugColor(i)`, `.debugScaleX(i)`) for advanced effects
   and debugging.

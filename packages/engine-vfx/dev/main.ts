@@ -258,7 +258,7 @@ const frame = (now: number): void => {
     counted++;
   }
   const meanDisplacement = counted > 0 ? (displacement / counted).toFixed(2) : '-';
-  hud.textContent = `t=${elapsed.t.toFixed(2)} sparks=${fx.pools.sparks.active} chips=${fx.pools.chips.active} disp=${meanDisplacement} trauma=${trauma.toFixed(2)} hitStop=${fx.hitStopRemaining.toFixed(2)}`;
+  hud.textContent = `t=${elapsed.t.toFixed(2)} sparks=${fx.pools.sparks.active} chips=${fx.pools.chips.active} puffs=${fx.pools.puffs.active} drops=${fx.pools.drops.active} disp=${meanDisplacement} trauma=${trauma.toFixed(2)} hitStop=${fx.hitStopRemaining.toFixed(2)}`;
   requestAnimationFrame(frame);
 };
 requestAnimationFrame(frame);
