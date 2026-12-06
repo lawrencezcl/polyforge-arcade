@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Polyforge brand mark: a faceted gem forged on a plinth. Source of truth
+       for the PWA icons that tools/build.mjs renders with sharp. -->
+  <rect width="512" height="512" rx="112" fill="#101726" />
+  <polygon points="256,96 400,208 256,352 112,208" fill="#5b8cff" />
+  <polygon points="256,96 400,208 256,240" fill="#8fb2ff" />
+  <polygon points="256,96 112,208 256,240" fill="#3d66d6" />
+  <polygon points="112,208 256,240 256,352" fill="#2a49a0" />
+  <polygon points="400,208 256,240 256,352" fill="#4065c4" />
+  <rect x="176" y="384" width="160" height="32" rx="16" fill="#3c4a66" />
+</svg>

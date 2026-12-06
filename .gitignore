@@ -16,3 +16,4 @@ blob-report/
 .vite/
 .mimosa/
 *.tsbuildinfo
+apps/worker/src/catalog.gen.json

@@ -5,3 +5,4 @@ apps/legacy/**
 docs/research/**
 generated-3d
 .mimosa
+apps/worker/src/catalog.gen.json
