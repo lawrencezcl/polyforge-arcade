@@ -4,9 +4,13 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite --port=3000 --host=0.0.0.0",
-    "build": "vite build",
-    "preview": "vite preview",
+    "dev": "pnpm dev:legacy",
+    "build": "pnpm build:legacy",
+    "preview": "pnpm preview:legacy",
+    "dev:legacy": "vite --config apps/legacy/vite.config.ts --port=3000 --host=0.0.0.0",
+    "build:legacy": "vite build --config apps/legacy/vite.config.ts",
+    "preview:legacy": "vite preview --config apps/legacy/vite.config.ts",
+    "typecheck:legacy": "tsc -p apps/legacy/tsconfig.json",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit"
   },
