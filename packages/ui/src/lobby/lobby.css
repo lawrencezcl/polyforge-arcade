@@ -171,7 +171,7 @@
 
 .pf-hero {
   display: grid;
-  grid-template-columns: minmax(300px, 5fr) 7fr;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   gap: var(--pf-s-7);
   align-items: center;
   padding: var(--pf-s-7);
@@ -181,6 +181,11 @@
   box-shadow: var(--pf-highlight), var(--pf-shadow-sm);
   overflow: hidden;
   position: relative;
+}
+
+.pf-hero__copy,
+.pf-hero__poster {
+  min-width: 0;
 }
 
 .pf-hero__eyebrow {
@@ -262,7 +267,7 @@
 
 @media (max-width: 900px) {
   .pf-hero {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--pf-s-5);
     padding: var(--pf-s-5);
   }
@@ -348,6 +353,7 @@
   aspect-ratio: 16 / 9;
   background: var(--pf-surface-2);
   overflow: hidden;
+  min-width: 0;
 }
 
 .pf-card__img {
@@ -487,6 +493,12 @@
   border: 1px solid var(--pf-line);
   border-radius: var(--pf-r-lg);
   box-shadow: var(--pf-highlight);
+}
+
+/* Game surfaces are authored for the dark theme; in the light theme the
+   panel keeps the site surface so body text stays readable. */
+:root[data-theme='light'] .pf-detail {
+  background: var(--pf-surface);
 }
 
 .pf-detail__badges {

@@ -17,7 +17,7 @@ import { SettingsPanel } from '../game/SettingsPanel';
 import { FpsMeter } from '../game/FpsMeter';
 import { ErrorScreen } from '../game/ErrorScreen';
 import { Modal } from '../components/Modal';
-import './game.css';
+import '../game/game.css';
 
 /** Stores shown before the runtime hands us the real handle. */
 function constantStore<T>(value: T): ReadOnlyStore<T> {

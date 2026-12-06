@@ -1,0 +1,305 @@
+/* Dev preview chrome — not part of the shipped kit. */
+
+body {
+  background: var(--pf-bg);
+}
+
+.dev-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: var(--pf-s-5);
+  padding: var(--pf-s-2) var(--pf-s-6);
+  background: color-mix(in srgb, var(--pf-bg-elev) 88%, transparent);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--pf-line);
+}
+
+.dev-toolbar__brand {
+  font-family: var(--pf-font-display);
+  font-weight: 700;
+  font-size: var(--pf-fs-sm);
+}
+
+.dev-toolbar__links {
+  display: flex;
+  gap: var(--pf-s-4);
+  margin-left: auto;
+}
+
+.dev-toolbar__links a {
+  font-size: var(--pf-fs-sm);
+  font-weight: 700;
+  color: var(--pf-text-2);
+  padding: 10px 0;
+}
+
+.dev-toolbar__links a:hover {
+  color: var(--pf-accent);
+}
+
+@media (max-width: 900px) {
+  .dev-toolbar {
+    gap: var(--pf-s-3);
+    padding: var(--pf-s-2) var(--pf-s-4);
+  }
+
+  .dev-toolbar__links {
+    display: none;
+  }
+
+  .dev-toolbar__brand {
+    font-size: var(--pf-fs-xs);
+    max-width: 120px;
+  }
+}
+
+.dev-section {
+  scroll-margin-top: 70px;
+  padding: var(--pf-s-8) 0 0;
+}
+
+.dev-section__head {
+  max-width: 1240px;
+  margin: 0 auto var(--pf-s-5);
+  padding: 0 var(--pf-s-6);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--pf-s-4);
+}
+
+.dev-section__head h2 {
+  font-size: var(--pf-fs-2xl);
+}
+
+.dev-section__head p {
+  color: var(--pf-text-3);
+  font-size: var(--pf-fs-sm);
+}
+
+.dev-section__nav {
+  margin-left: auto;
+  display: flex;
+  gap: var(--pf-s-4);
+}
+
+.dev-section__nav a {
+  font-size: var(--pf-fs-xs);
+  font-weight: 800;
+  color: var(--pf-text-3);
+  letter-spacing: 0.04em;
+}
+
+.dev-section__nav a:hover {
+  color: var(--pf-accent);
+}
+
+.dev-page {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 0 var(--pf-s-6) var(--pf-s-6);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--pf-s-6);
+}
+
+.dev-lobby-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pf-s-4);
+  justify-content: space-between;
+}
+
+.dev-lobby-row .pf-search {
+  width: 280px;
+}
+
+.dev-note {
+  color: var(--pf-text-3);
+  font-size: var(--pf-fs-sm);
+}
+
+.dev-gamepage {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 0 var(--pf-s-6) var(--pf-s-6);
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(300px, 5fr);
+  gap: var(--pf-s-6);
+  align-items: start;
+}
+
+.dev-gamepage__main {
+  display: grid;
+  gap: var(--pf-s-5);
+}
+
+.dev-page-copy {
+  color: var(--pf-text-2);
+  max-width: 62ch;
+}
+
+@media (max-width: 900px) {
+  .dev-gamepage {
+    grid-template-columns: 1fr;
+  }
+}
+
+.dev-tiles {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 0 var(--pf-s-6) var(--pf-s-6);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr));
+  gap: var(--pf-s-5);
+}
+
+.dev-tile {
+  margin: 0;
+  display: grid;
+  gap: var(--pf-s-2);
+}
+
+.dev-tile figcaption {
+  font-size: var(--pf-fs-xs);
+  font-weight: 700;
+  color: var(--pf-text-3);
+  letter-spacing: 0.04em;
+}
+
+.dev-tile--card {
+  padding: var(--pf-s-5);
+  background: var(--pf-surface);
+  border: 1px solid var(--pf-line);
+  border-radius: var(--pf-r-lg);
+}
+
+.pf-hud-canvas {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--pf-r-lg);
+  overflow: hidden;
+  border: 1px solid var(--pf-line);
+  background-size: cover;
+  background-position: center;
+  background-color: var(--pf-game-surface, var(--pf-bg-elev));
+  box-shadow: var(--pf-highlight), var(--pf-shadow-sm);
+}
+
+/* Overlay panels are portrait-ish; give their tiles room. */
+.dev-tiles--overlays .pf-hud-canvas {
+  aspect-ratio: auto;
+  height: 620px;
+}
+
+/* The main HUD preview runs full-width so clusters never collide. */
+.dev-tiles--hud {
+  grid-template-columns: 1fr 1fr;
+}
+
+.dev-tiles--hud .dev-tile:first-child {
+  grid-column: 1 / -1;
+}
+
+.dev-tiles--hud .pf-hud-canvas {
+  aspect-ratio: auto;
+  height: 440px;
+}
+
+@media (max-width: 760px) {
+  .dev-tiles--hud {
+    grid-template-columns: 1fr;
+  }
+
+  .dev-tiles--hud .pf-hud-canvas,
+  .dev-tiles--overlays .pf-hud-canvas {
+    height: 420px;
+  }
+}
+
+/* Banner and countdown are transient by design; hold them mid-animation so
+   the static preview shows what a player would see in the moment. */
+.dev-tiles--hud .pf-countdown__num,
+.dev-tiles--hud .pf-hud__banner {
+  animation-delay: -500ms !important;
+  animation-play-state: paused !important;
+}
+
+.pf-hud-canvas::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(10, 8, 12, 0.25), rgba(10, 8, 12, 0.02) 40%, rgba(10, 8, 12, 0.3));
+  pointer-events: none;
+}
+
+.pf-hud-canvas--short {
+  aspect-ratio: auto;
+  height: 120px;
+}
+
+.pf-hud-canvas .pf-hud,
+.pf-hud-canvas .pf-countdown {
+  position: absolute;
+}
+
+.dev-tile-note {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--pf-text-2);
+  font-size: var(--pf-fs-sm);
+}
+
+.dev-touch-log {
+  position: absolute;
+  top: var(--pf-s-3);
+  left: var(--pf-s-3);
+  right: var(--pf-s-3);
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 11px;
+  color: var(--pf-text-2);
+  background: var(--pf-scrim);
+  border-radius: var(--pf-r-sm);
+  padding: 6px 10px;
+  pointer-events: none;
+}
+
+.dev-base {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 0 var(--pf-s-6) var(--pf-s-6);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: var(--pf-s-5);
+}
+
+.dev-card {
+  padding: var(--pf-s-5);
+  background: var(--pf-surface);
+  border: 1px solid var(--pf-line);
+  border-radius: var(--pf-r-lg);
+  display: grid;
+  gap: var(--pf-s-4);
+  align-content: start;
+}
+
+.dev-card h3 {
+  font-size: var(--pf-fs-md);
+}
+
+.dev-row {
+  display: flex;
+  align-items: center;
+  gap: var(--pf-s-3);
+  flex-wrap: wrap;
+}
+
+.dev-row--wrap {
+  flex-wrap: wrap;
+}

@@ -109,7 +109,34 @@ export type {
 } from './game/types';
 export { DEFAULT_UI_SETTINGS } from './game/types';
 
+// --- contract types the kit renders ---------------------------------------------
+
+export type {
+  CategoryId,
+  ControlHint,
+  CountdownState,
+  GameMeta,
+  GameMetaInput,
+  GameModeMeta,
+  GamePhase,
+  GameTheme,
+  HudState,
+  HudAction,
+  HudBar,
+  HudMetric,
+  HudToast,
+  InputBindings,
+  LoadProgress,
+  Outcome,
+  OutcomeAction,
+  OutcomeMetric,
+  QualityTier,
+  ReadOnlyStore,
+  StartOptions,
+  TouchControl,
+} from '@polyforge/game-sdk';
+
 // --- host ---------------------------------------------------------------------------
 
 export { GameHost } from './host/GameHost';
-export type { GameHostProps, MountGame, CreateStage } from './host/types';
+export type { GameHostProps, MountGame, CreateStage, StageOptionsLike } from './host/types';

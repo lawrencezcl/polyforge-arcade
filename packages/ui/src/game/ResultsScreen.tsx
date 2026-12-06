@@ -19,7 +19,7 @@ const DEFAULT_ACTIONS: OutcomeAction[] = [
 function StarSlot({ index, filled }: { index: number; filled: boolean }) {
   return (
     <span className={`pf-results__star${filled ? ' pf-results__star--on' : ''}`} style={{ animationDelay: `${180 + index * 140}ms` }}>
-      <Star size={40} strokeWidth={1.6} fill={filled ? 'currentColor' : 'none'} aria-hidden="true" />
+      <Star size={36} strokeWidth={1.6} fill={filled ? 'currentColor' : 'none'} aria-hidden="true" />
     </span>
   );
 }
