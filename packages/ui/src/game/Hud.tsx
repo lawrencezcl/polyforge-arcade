@@ -45,13 +45,19 @@ function BarRow({ bar }: { bar: HudBar }) {
 
 function ToastChip({ toast }: { toast: HudToast }) {
   return (
-    <div className={`pf-hud-toast${toast.kind ? ` ${TOAST_KIND_CLASS[toast.kind]}` : ''}`}>
-      {toast.text}
-    </div>
+    <div className={`pf-hud-toast${toast.kind ? ` ${TOAST_KIND_CLASS[toast.kind]}` : ''}`}>{toast.text}</div>
   );
 }
 
-function ActionButton({ action, bindings, onAction }: { action: HudAction; bindings?: HudProps['bindings']; onAction?: (id: string) => void }) {
+function ActionButton({
+  action,
+  bindings,
+  onAction,
+}: {
+  action: HudAction;
+  bindings?: HudProps['bindings'];
+  onAction?: (id: string) => void;
+}) {
   const hint = action.key ?? keyHintForAction(bindings, action.id);
   return (
     <button
@@ -127,7 +133,7 @@ export function Hud({ state, onAction, bindings }: HudProps) {
       )}
 
       {toasts.length > 0 && (
-        <div className="pf-hud__toasts" aria-live="polite">
+        <div className="pf-hud__toasts" role="status" aria-live="polite">
           {toasts.map((toast) => (
             <ToastChip key={toast.id} toast={toast} />
           ))}

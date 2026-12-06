@@ -18,7 +18,10 @@ const DEFAULT_ACTIONS: OutcomeAction[] = [
 
 function StarSlot({ index, filled }: { index: number; filled: boolean }) {
   return (
-    <span className={`pf-results__star${filled ? ' pf-results__star--on' : ''}`} style={{ animationDelay: `${180 + index * 140}ms` }}>
+    <span
+      className={`pf-results__star${filled ? ' pf-results__star--on' : ''}`}
+      style={{ animationDelay: `${180 + index * 140}ms` }}
+    >
       <Star size={36} strokeWidth={1.6} fill={filled ? 'currentColor' : 'none'} aria-hidden="true" />
     </span>
   );
@@ -69,7 +72,10 @@ export function ResultsScreen({ outcome, onAction }: ResultsScreenProps) {
         {outcome.metrics && outcome.metrics.length > 0 && (
           <dl className="pf-results__metrics">
             {outcome.metrics.map((metric) => (
-              <div key={metric.label} className={`pf-results__metric${metric.emphasize ? ' pf-results__metric--em' : ''}`}>
+              <div
+                key={metric.label}
+                className={`pf-results__metric${metric.emphasize ? ' pf-results__metric--em' : ''}`}
+              >
                 <dt>{metric.label}</dt>
                 <dd className="pf-num">{metric.value}</dd>
               </div>

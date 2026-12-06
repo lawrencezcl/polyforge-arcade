@@ -57,7 +57,9 @@
   background: var(--pf-surface-3);
   border: 1px solid var(--pf-line);
   box-shadow: var(--pf-highlight);
-  transition: background var(--pf-t-med) var(--pf-ease), border-color var(--pf-t-med) var(--pf-ease);
+  transition:
+    background var(--pf-t-med) var(--pf-ease),
+    border-color var(--pf-t-med) var(--pf-ease);
 }
 
 .pf-toggle__knob {

@@ -113,7 +113,9 @@
   box-shadow: var(--pf-highlight);
   color: var(--pf-text);
   font-size: var(--pf-fs-sm);
-  transition: border-color var(--pf-t-fast) var(--pf-ease), background var(--pf-t-fast) var(--pf-ease);
+  transition:
+    border-color var(--pf-t-fast) var(--pf-ease),
+    background var(--pf-t-fast) var(--pf-ease);
 }
 
 .pf-search__input::placeholder {
@@ -142,7 +144,9 @@
   height: 34px;
   border-radius: var(--pf-r-full);
   color: var(--pf-text-3);
-  transition: color var(--pf-t-fast) var(--pf-ease), background var(--pf-t-fast) var(--pf-ease);
+  transition:
+    color var(--pf-t-fast) var(--pf-ease),
+    background var(--pf-t-fast) var(--pf-ease);
 }
 
 .pf-search__clear:hover {
@@ -253,8 +257,16 @@
   width: 100%;
   height: 100%;
   background:
-    radial-gradient(120% 90% at 78% 18%, color-mix(in srgb, var(--pf-game-accent, var(--pf-accent)) 55%, transparent) 0%, transparent 55%),
-    radial-gradient(130% 110% at 18% 90%, color-mix(in srgb, var(--pf-game-accent-2, var(--pf-accent-2)) 42%, transparent) 0%, transparent 58%),
+    radial-gradient(
+      120% 90% at 78% 18%,
+      color-mix(in srgb, var(--pf-game-accent, var(--pf-accent)) 55%, transparent) 0%,
+      transparent 55%
+    ),
+    radial-gradient(
+      130% 110% at 18% 90%,
+      color-mix(in srgb, var(--pf-game-accent-2, var(--pf-accent-2)) 42%, transparent) 0%,
+      transparent 58%
+    ),
     var(--pf-bg-elev);
 }
 
@@ -518,10 +530,21 @@
   font-size: var(--pf-fs-md);
 }
 
+.pf-detail__description {
+  margin-top: calc(var(--pf-s-3) * -1);
+  color: var(--pf-text-2);
+  font-size: var(--pf-fs-sm);
+  line-height: var(--pf-lh-body);
+}
+
 .pf-detail__play {
   width: 100%;
   margin-top: var(--pf-s-1);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--pf-game-accent, var(--pf-accent)) 78%, #ffffff), var(--pf-game-accent, var(--pf-accent)));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--pf-game-accent, var(--pf-accent)) 78%, #ffffff),
+    var(--pf-game-accent, var(--pf-accent))
+  );
   color: #221108;
 }
 
@@ -549,7 +572,9 @@
   border-radius: var(--pf-r-md);
   border: 1px solid var(--pf-line);
   background: var(--pf-surface);
-  transition: border-color var(--pf-t-fast) var(--pf-ease), background var(--pf-t-fast) var(--pf-ease);
+  transition:
+    border-color var(--pf-t-fast) var(--pf-ease),
+    background var(--pf-t-fast) var(--pf-ease);
 }
 
 .pf-mode:hover {
@@ -722,7 +747,9 @@
   overflow: hidden;
   border: 1px solid var(--pf-line);
   opacity: 0.6;
-  transition: opacity var(--pf-t-fast) var(--pf-ease), border-color var(--pf-t-fast) var(--pf-ease);
+  transition:
+    opacity var(--pf-t-fast) var(--pf-ease),
+    border-color var(--pf-t-fast) var(--pf-ease);
 }
 
 .pf-gallery__thumb img {

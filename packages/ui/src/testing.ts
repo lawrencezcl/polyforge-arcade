@@ -171,7 +171,8 @@ export function mockMatchMedia(matches = false): () => void {
     media: query,
     onchange: null,
     addEventListener: (_: string, listener: (event: { matches: boolean }) => void) => listeners.add(listener),
-    removeEventListener: (_: string, listener: (event: { matches: boolean }) => void) => listeners.delete(listener),
+    removeEventListener: (_: string, listener: (event: { matches: boolean }) => void) =>
+      listeners.delete(listener),
     addListener: (listener: (event: { matches: boolean }) => void) => listeners.add(listener),
     removeListener: (listener: (event: { matches: boolean }) => void) => listeners.delete(listener),
     dispatchEvent: () => false,

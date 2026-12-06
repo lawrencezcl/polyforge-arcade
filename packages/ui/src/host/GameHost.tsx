@@ -1,12 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { CountdownState, GamePhase, GameHandle, HudState, LoadProgress, Outcome, ReadOnlyStore } from '@polyforge/game-sdk';
+import type {
+  CountdownState,
+  GamePhase,
+  GameHandle,
+  HudState,
+  LoadProgress,
+  Outcome,
+  ReadOnlyStore,
+} from '@polyforge/game-sdk';
 import type { GameHostProps } from './types';
 import { DEFAULT_UI_SETTINGS } from '../game/types';
-import type { UiSettings } from '../game/types';
 import { useStore } from '../hooks/useStore';
 import { useHeldTrue } from '../hooks/useHeldTrue';
-import { applyMotionPreference } from '../theme/ThemeProvider';
+import { applyMotionPreference } from '../theme/motion';
 import { Hud } from '../game/Hud';
 import { Countdown } from '../game/Countdown';
 import { LoadingScreen } from '../game/LoadingScreen';
@@ -32,11 +39,6 @@ const NO_OUTCOME_STORE = constantStore<Outcome | null>(null);
 const NO_ERROR_STORE = constantStore<{ message: string } | null>(null);
 
 const GO_GRACE_MS = 650;
-
-/** The brief's GO moment: the countdown store stops at 0 right as `running` begins. */
-function showsGo(phase: GamePhase, last: CountdownState | null): boolean {
-  return phase !== 'countdown' && last !== null && last.total > 0 && last.remaining <= 0.12;
-}
 
 /**
  * React adapter around the engine runtime. It owns the stage container and
@@ -68,30 +70,44 @@ export function GameHost({
   const [mountError, setMountError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [goGrace, setGoGrace] = useState(false);
-  const lastCountdownRef = useRef<CountdownState | null>(null);
 
-  // Mirrors of props read from effects that intentionally run once per mount.
+  // --- store subscriptions (declared before the mirrors that read them) --------
+
+  const phase = useStore(handle?.phase ?? LOADING_STORE);
+  const hud = useStore(handle?.hud ?? EMPTY_HUD_STORE);
+  const progress = useStore(handle?.progress ?? PREPARING_STORE);
+  const countdown = useStore(handle?.countdown ?? NO_COUNTDOWN_STORE);
+  const outcome = useStore(handle?.outcome ?? NO_OUTCOME_STORE);
+  const runtimeError = useStore(handle?.error ?? NO_ERROR_STORE);
+
+  // Mirrors of props read from one-shot effects. Written in an effect (never
+  // during render) and declared before those effects so first runs see the
+  // current values.
   const defRef = useRef(def);
-  defRef.current = def;
   const servicesRef = useRef(services);
-  servicesRef.current = services;
   const mountRef = useRef(mount);
-  mountRef.current = mount;
   const createStageRef = useRef(createStage);
-  createStageRef.current = createStage;
   const stageOptionsRef = useRef(stageOptions);
-  stageOptionsRef.current = stageOptions;
   const countdownSecondsRef = useRef(countdownSeconds);
-  countdownSecondsRef.current = countdownSeconds;
   const startOptionsRef = useRef(startOptions);
-  startOptionsRef.current = startOptions;
   const onExitRef = useRef(onExit);
-  onExitRef.current = onExit;
   const settingsOpenRef = useRef(settingsOpen);
-  settingsOpenRef.current = settingsOpen;
+  const phaseRef = useRef<GamePhase>('loading');
 
-  // --- mount lifecycle -----------------------------------------------------
+  useEffect(() => {
+    defRef.current = def;
+    servicesRef.current = services;
+    mountRef.current = mount;
+    createStageRef.current = createStage;
+    stageOptionsRef.current = stageOptions;
+    countdownSecondsRef.current = countdownSeconds;
+    startOptionsRef.current = startOptions;
+    onExitRef.current = onExit;
+    settingsOpenRef.current = settingsOpen;
+    phaseRef.current = phase;
+  });
+
+  // --- mount lifecycle -------------------------------------------------------
 
   useEffect(() => {
     const container = containerRef.current;
@@ -136,43 +152,44 @@ export function GameHost({
     };
   }, [attempt]);
 
-  // --- store subscriptions ---------------------------------------------------
+  // --- the GO moment -------------------------------------------------------------
 
-  const phase = useStore(handle?.phase ?? LOADING_STORE);
-  const hud = useStore(handle?.hud ?? EMPTY_HUD_STORE);
-  const progress = useStore(handle?.progress ?? PREPARING_STORE);
-  const countdown = useStore(handle?.countdown ?? NO_COUNTDOWN_STORE);
-  const outcome = useStore(handle?.outcome ?? NO_OUTCOME_STORE);
-  const runtimeError = useStore(handle?.error ?? NO_ERROR_STORE);
-
-  const phaseRef = useRef<GamePhase>(phase);
-  phaseRef.current = phase;
+  // While the countdown runs, keep the Countdown component mounted; after the
+  // phase leaves `countdown`, hold it for a grace period so the final "GO"
+  // frame survives the store reset. State changes ride on timers, not effect
+  // bodies.
+  const [goVisible, setGoVisible] = useState(false);
+  const [goTotal, setGoTotal] = useState(3);
 
   useEffect(() => {
-    if (phase === 'countdown') lastCountdownRef.current = countdown;
-  }, [phase, countdown]);
-
-  useEffect(() => {
-    if (phase !== 'countdown') return undefined;
-    return () => {
-      const last = lastCountdownRef.current;
-      if (last && last.total > 0 && last.remaining <= 0.12) {
-        setGoGrace(true);
-        window.setTimeout(() => setGoGrace(false), GO_GRACE_MS);
-      }
-    };
+    if (phase === 'countdown') {
+      const arm = window.setTimeout(() => setGoVisible(true), 0);
+      return () => window.clearTimeout(arm);
+    }
+    const disarm = window.setTimeout(() => setGoVisible(false), GO_GRACE_MS);
+    return () => window.clearTimeout(disarm);
   }, [phase]);
+
+  useEffect(() => {
+    if (phase !== 'countdown' || countdown.total <= 0) return undefined;
+    const record = window.setTimeout(() => setGoTotal(countdown.total), 0);
+    return () => window.clearTimeout(record);
+  }, [phase, countdown]);
 
   const showLoading = useHeldTrue(phase === 'loading', minLoadingMs);
   const showError = mountError !== null || runtimeError !== null;
-  const showHud = !showLoading && !showError && (phase === 'running' || phase === 'paused' || phase === 'countdown') && !hud.hide;
+  const showHud =
+    !showLoading &&
+    !showError &&
+    (phase === 'running' || phase === 'paused' || phase === 'countdown') &&
+    !hud.hide;
   const showTouch =
     showHud &&
     hud.touch !== 'none' &&
     Object.keys(def.input ?? {}).some((action) => def.input?.[action]?.touch !== undefined) &&
     (forceTouchControls || services.input.isTouch());
 
-  // --- settings application ----------------------------------------------------
+  // --- settings application ---------------------------------------------------------
 
   useEffect(() => {
     applyMotionPreference(settings.reducedMotion);
@@ -191,7 +208,7 @@ export function GameHost({
     handle.setQuality(settings.quality);
   }, [handle, settings.quality]);
 
-  // --- global keys -----------------------------------------------------------------
+  // --- global keys -------------------------------------------------------------------
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -199,7 +216,10 @@ export function GameHost({
       const target = event.target;
       if (
         target instanceof HTMLElement &&
-        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
       ) {
         return;
       }
@@ -220,13 +240,11 @@ export function GameHost({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [handle]);
 
-  // --- render -------------------------------------------------------------------
+  // --- render --------------------------------------------------------------------------
 
-  const countdownState: CountdownState | null = goGrace
-    ? (lastCountdownRef.current ?? { remaining: 0, total: 3 })
-    : phase === 'countdown'
-      ? countdown
-      : null;
+  const showCountdown = phase === 'countdown' || (goVisible && !showError);
+  const countdownState: CountdownState | null =
+    phase === 'countdown' ? countdown : showCountdown ? { remaining: 0, total: goTotal } : null;
 
   const errorMessage = mountError ?? runtimeError?.message ?? null;
 
@@ -235,13 +253,19 @@ export function GameHost({
       <div ref={containerRef} className="pf-game-host__stage" />
       <div ref={overlayRef} className="pf-game-host__overlay" />
 
-      {showLoading && !showError && <LoadingScreen progress={progress} title={def.meta.title} tips={loadingTips} />}
-
-      {showError && errorMessage !== null && (
-        <ErrorScreen message={errorMessage} onRetry={() => setAttempt((value) => value + 1)} onExit={onExit} />
+      {showLoading && !showError && (
+        <LoadingScreen progress={progress} title={def.meta.title} tips={loadingTips} />
       )}
 
-      {showCountdownSafe(phase, goGrace) && <Countdown state={countdownState} />}
+      {showError && errorMessage !== null && (
+        <ErrorScreen
+          message={errorMessage}
+          onRetry={() => setAttempt((value) => value + 1)}
+          onExit={onExit}
+        />
+      )}
+
+      {showCountdown && <Countdown state={countdownState} />}
 
       {showHud && <Hud state={hud} bindings={def.input} onAction={(id) => handle?.action(id)} />}
 
@@ -269,8 +293,4 @@ export function GameHost({
       {settings.showFps && !showLoading && <FpsMeter />}
     </div>
   );
-}
-
-function showCountdownSafe(phase: GamePhase, goGrace: boolean): boolean {
-  return phase === 'countdown' || goGrace;
 }

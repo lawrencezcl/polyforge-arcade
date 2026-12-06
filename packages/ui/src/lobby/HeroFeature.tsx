@@ -10,7 +10,13 @@ import './lobby.css';
  * The panel picks up the game's own theme colors (`--pf-game-accent`) for its
  * eyebrow and poster fallback so it immediately reads as "this game".
  */
-export function HeroFeature({ meta, playLabel = 'Play now', onPlay, href, eyebrow = 'Featured' }: HeroFeatureProps) {
+export function HeroFeature({
+  meta,
+  playLabel = 'Play now',
+  onPlay,
+  href,
+  eyebrow = 'Featured',
+}: HeroFeatureProps) {
   const themeStyle: Record<string, string> = {
     '--pf-game-accent': meta.theme?.accent ?? 'var(--pf-accent)',
     '--pf-game-accent-2': meta.theme?.accent2 ?? 'var(--pf-accent-2)',

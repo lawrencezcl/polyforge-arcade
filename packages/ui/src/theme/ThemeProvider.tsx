@@ -60,14 +60,3 @@ export function ThemeProvider({ theme, gameTheme, children }: ThemeProviderProps
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
-
-/**
- * Applies the in-app "reduce motion" setting to the document. `null` follows
- * the OS `prefers-reduced-motion`; `true`/`false` override it. Called by
- * GameHost when settings change; the portal may call it too.
- */
-export function applyMotionPreference(reduced: boolean | null): void {
-  const root = document.documentElement;
-  if (reduced === null) delete root.dataset.motion;
-  else root.dataset.motion = reduced ? 'reduced' : 'full';
-}

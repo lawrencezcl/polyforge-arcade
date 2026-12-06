@@ -1,4 +1,11 @@
-import type { CountdownState, HudState, InputBindings, LoadProgress, Outcome, QualityTier } from '@polyforge/game-sdk';
+import type {
+  CountdownState,
+  HudState,
+  InputBindings,
+  LoadProgress,
+  Outcome,
+  QualityTier,
+} from '@polyforge/game-sdk';
 
 export type { CountdownState, HudState, InputBindings, LoadProgress, Outcome };
 

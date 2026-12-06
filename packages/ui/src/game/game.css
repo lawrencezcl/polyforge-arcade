@@ -56,7 +56,11 @@
   justify-items: center;
   gap: var(--pf-s-4);
   background:
-    radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--pf-game-accent, var(--pf-accent)) 10%, transparent) 0%, transparent 55%),
+    radial-gradient(
+      120% 90% at 50% 0%,
+      color-mix(in srgb, var(--pf-game-accent, var(--pf-accent)) 10%, transparent) 0%,
+      transparent 55%
+    ),
     var(--pf-game-surface, var(--pf-bg-elev));
   text-align: center;
   padding: var(--pf-s-6);
@@ -397,7 +401,9 @@
   font-weight: 700;
   font-size: var(--pf-fs-sm);
   white-space: nowrap;
-  transition: background var(--pf-t-fast) var(--pf-ease), border-color var(--pf-t-fast) var(--pf-ease);
+  transition:
+    background var(--pf-t-fast) var(--pf-ease),
+    border-color var(--pf-t-fast) var(--pf-ease);
 }
 
 .pf-hud-action:hover {
@@ -646,7 +652,9 @@
 
 .pf-results__star--on {
   color: var(--pf-game-accent, var(--pf-accent));
-  filter: drop-shadow(0 4px 16px color-mix(in srgb, var(--pf-game-accent, var(--pf-accent)) 45%, transparent));
+  filter: drop-shadow(
+    0 4px 16px color-mix(in srgb, var(--pf-game-accent, var(--pf-accent)) 45%, transparent)
+  );
 }
 
 @keyframes pf-star-pop {
@@ -848,7 +856,9 @@
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
-  transition: background 120ms var(--pf-ease), transform 120ms var(--pf-ease);
+  transition:
+    background 120ms var(--pf-ease),
+    transform 120ms var(--pf-ease);
 }
 
 .pf-touch-btn svg {

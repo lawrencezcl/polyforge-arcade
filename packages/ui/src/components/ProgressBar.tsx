@@ -7,7 +7,14 @@ import './ProgressBar.css';
  * Determinate (value 0..1) or indeterminate (value null) progress bar. Used by
  * the loading screen and by long portal operations.
  */
-export function ProgressBar({ value, label, showPercent = false, size = 'md', color, className }: ProgressBarProps) {
+export function ProgressBar({
+  value,
+  label,
+  showPercent = false,
+  size = 'md',
+  color,
+  className,
+}: ProgressBarProps) {
   const id = useId();
   const clamped = value === null ? null : Math.min(1, Math.max(0, value));
   const classes = ['pf-progress', `pf-progress--${size}`];

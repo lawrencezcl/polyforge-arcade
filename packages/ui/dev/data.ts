@@ -186,7 +186,10 @@ const SEEDS: Seedling[] = [
     accent: '#e8b05c',
     accent2: '#9a6bd0',
     surface: '#201d17',
-    modes: [{ id: 'shift', name: 'Morning shift' }, { id: 'endless', name: 'Endless city' }],
+    modes: [
+      { id: 'shift', name: 'Morning shift' },
+      { id: 'endless', name: 'Endless city' },
+    ],
   },
   {
     id: 'tide-blocks',

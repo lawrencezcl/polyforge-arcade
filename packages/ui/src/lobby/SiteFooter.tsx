@@ -29,7 +29,10 @@ const DEFAULT_COLUMNS: SiteFooterColumn[] = [
 ];
 
 /** Quiet site footer: brand line, link columns, copyright. */
-export function SiteFooter({ columns = DEFAULT_COLUMNS, note = 'Handmade miniature games. Play nicely.' }: SiteFooterProps) {
+export function SiteFooter({
+  columns = DEFAULT_COLUMNS,
+  note = 'Handmade miniature games. Play nicely.',
+}: SiteFooterProps) {
   return (
     <footer className="pf-footer">
       <div className="pf-footer__inner">

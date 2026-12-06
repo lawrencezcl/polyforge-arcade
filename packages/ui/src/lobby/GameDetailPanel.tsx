@@ -50,7 +50,11 @@ export function GameDetailPanel({ meta, onPlay, playLabel = 'Play', className }:
   }, [meta.controls]);
 
   return (
-    <aside className={`pf-detail${className ? ` ${className}` : ''}`} style={themeStyle} aria-label={`${meta.title} details`}>
+    <aside
+      className={`pf-detail${className ? ` ${className}` : ''}`}
+      style={themeStyle}
+      aria-label={`${meta.title} details`}
+    >
       <p className="pf-detail__badges">
         <Badge tone="accent" size="sm">
           {CATEGORY_LABELS[meta.category]}
@@ -64,6 +68,7 @@ export function GameDetailPanel({ meta, onPlay, playLabel = 'Play', className }:
       </p>
       <h1 className="pf-detail__title">{meta.title}</h1>
       <p className="pf-detail__tagline">{meta.tagline}</p>
+      <p className="pf-detail__description">{meta.description}</p>
       <Button
         variant="primary"
         size="lg"
@@ -100,7 +105,9 @@ export function GameDetailPanel({ meta, onPlay, playLabel = 'Play', className }:
                   }}
                 >
                   <span className="pf-mode__name">{candidate.name}</span>
-                  {candidate.description && <span className="pf-mode__description">{candidate.description}</span>}
+                  {candidate.description && (
+                    <span className="pf-mode__description">{candidate.description}</span>
+                  )}
                   <span className="pf-mode__meta">
                     {candidate.players && candidate.players.max > 1 && (
                       <span>

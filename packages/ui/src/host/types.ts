@@ -26,7 +26,11 @@ export interface StageOptionsLike {
 }
 
 /** Signature of the engine's `mountGame`. Injected so the UI never imports the engine. */
-export type MountGame = (def: GameDefinition, services: GameServices, options: MountOptions) => Promise<GameHandle>;
+export type MountGame = (
+  def: GameDefinition,
+  services: GameServices,
+  options: MountOptions
+) => Promise<GameHandle>;
 
 /** Signature of the engine's `createStage`. Injected for the same reason. */
 export type CreateStage = (container: HTMLElement, options?: StageOptionsLike) => Stage;

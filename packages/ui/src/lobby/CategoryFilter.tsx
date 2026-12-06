@@ -2,7 +2,12 @@ import type { CategoryFilterProps } from './types';
 import './lobby.css';
 
 /** Row of selection chips. Scrolls horizontally on narrow screens. */
-export function CategoryFilter({ categories, value, onChange, ariaLabel = 'Filter by category' }: CategoryFilterProps) {
+export function CategoryFilter({
+  categories,
+  value,
+  onChange,
+  ariaLabel = 'Filter by category',
+}: CategoryFilterProps) {
   return (
     <div className="pf-filter" role="group" aria-label={ariaLabel}>
       {categories.map((category) => {

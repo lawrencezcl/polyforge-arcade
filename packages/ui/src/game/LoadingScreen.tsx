@@ -16,7 +16,13 @@ const DEFAULT_TIPS = [
  * progress bar and rotating tips. GameHost keeps it on screen for at least
  * ~400 ms so a fast cache hit does not flash.
  */
-export function LoadingScreen({ progress, title = 'Polyforge Arcade', posterUrl, tips = DEFAULT_TIPS, tipIntervalMs = 2800 }: LoadingScreenProps) {
+export function LoadingScreen({
+  progress,
+  title = 'Polyforge Arcade',
+  posterUrl,
+  tips = DEFAULT_TIPS,
+  tipIntervalMs = 2800,
+}: LoadingScreenProps) {
   const [tipIndex, setTipIndex] = useState(0);
 
   useEffect(() => {

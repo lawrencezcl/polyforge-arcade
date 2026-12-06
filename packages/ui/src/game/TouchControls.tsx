@@ -64,7 +64,11 @@ function TouchButtonControl({ action, label, side, icon, virtual }: ButtonContro
   );
 }
 
-function TouchStickControl({ xAction, yAction, virtual }: TouchStickDesc & { virtual: TouchControlsProps['virtual'] }) {
+function TouchStickControl({
+  xAction,
+  yAction,
+  virtual,
+}: TouchStickDesc & { virtual: TouchControlsProps['virtual'] }) {
   const zoneRef = useRef<HTMLDivElement>(null);
   const activePointer = useRef<number | null>(null);
   const [knob, setKnob] = useState({ x: 0, y: 0 });
@@ -84,7 +88,7 @@ function TouchStickControl({ xAction, yAction, virtual }: TouchStickDesc & { vir
     setKnob({ x: dx, y: dy });
     virtual.setAxis(xAction, dx);
     // Screen y is down; the axis convention is up = +1, like a gamepad stick read as "amount forward".
-    virtual.setAxis(yAction, -dy);
+    virtual.setAxis(yAction, -dy || 0);
   };
 
   const release = (event: ReactPointerEvent<HTMLDivElement>): void => {
@@ -116,7 +120,9 @@ function TouchStickControl({ xAction, yAction, virtual }: TouchStickDesc & { vir
     >
       <div
         className="pf-touch-stick__knob"
-        style={{ transform: `translate(calc(${knob.x} * var(--pf-touch-travel)), calc(${knob.y} * var(--pf-touch-travel)))` }}
+        style={{
+          transform: `translate(calc(${knob.x} * var(--pf-touch-travel)), calc(${knob.y} * var(--pf-touch-travel)))`,
+        }}
       />
     </div>
   );
@@ -129,7 +135,12 @@ export function TouchControls({ bindings, virtual }: TouchControlsProps) {
     const touch: TouchControl | undefined = binding?.touch;
     if (!touch) continue;
     if (touch.kind === 'button') buttons.push({ action, ...touch });
-    else sticks.push({ xAction: touch.xAction, yAction: touch.yAction, key: `${touch.xAction}-${touch.yAction}` });
+    else
+      sticks.push({
+        xAction: touch.xAction,
+        yAction: touch.yAction,
+        key: `${touch.xAction}-${touch.yAction}`,
+      });
   }
   if (buttons.length === 0 && sticks.length === 0) return null;
 
@@ -140,7 +151,12 @@ export function TouchControls({ bindings, virtual }: TouchControlsProps) {
     <div className="pf-touch" aria-hidden={false}>
       <div className="pf-touch__side pf-touch__side--left">
         {sticks.map((stick) => (
-          <TouchStickControl key={stick.key} xAction={stick.xAction} yAction={stick.yAction} virtual={virtual} />
+          <TouchStickControl
+            key={stick.key}
+            xAction={stick.xAction}
+            yAction={stick.yAction}
+            virtual={virtual}
+          />
         ))}
         {left.map((button) => (
           <TouchButtonControl key={button.action} {...button} virtual={virtual} />

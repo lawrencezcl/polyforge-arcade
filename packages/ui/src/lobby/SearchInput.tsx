@@ -32,7 +32,12 @@ export function SearchInput({
         }}
       />
       {value.length > 0 && (
-        <button type="button" className="pf-search__clear" onClick={() => onChange('')} aria-label="Clear search">
+        <button
+          type="button"
+          className="pf-search__clear"
+          onClick={() => onChange('')}
+          aria-label="Clear search"
+        >
           <X aria-hidden="true" />
         </button>
       )}

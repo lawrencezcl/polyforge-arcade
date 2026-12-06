@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 import {
   Badge,
@@ -29,7 +29,14 @@ import {
   Toggle,
   TouchControls,
 } from '@polyforge/ui';
-import type { CategoryId, InputBindings, LoadProgress, Outcome, ThemePreference, UiSettings } from '@polyforge/ui';
+import type {
+  CategoryId,
+  InputBindings,
+  LoadProgress,
+  Outcome,
+  ThemePreference,
+  UiSettings,
+} from '@polyforge/ui';
 import { CATEGORIES, DETAIL_GAME, DEV_SETTINGS, FAKE_GAMES, HERO_GAME } from './data';
 
 const HUD_BINDINGS: InputBindings = {
@@ -39,12 +46,20 @@ const HUD_BINDINGS: InputBindings = {
 };
 
 const TOUCH_BINDINGS: InputBindings = {
-  steer: { keys: ['ArrowLeft', 'ArrowRight'], touch: { kind: 'stick', xAction: 'steer-x', yAction: 'steer-y' } },
+  steer: {
+    keys: ['ArrowLeft', 'ArrowRight'],
+    touch: { kind: 'stick', xAction: 'steer-x', yAction: 'steer-y' },
+  },
   boost: { keys: ['Space'], touch: { kind: 'button', label: 'Boost', side: 'right', icon: 'boost' } },
   brake: { keys: ['ArrowDown'], touch: { kind: 'button', label: 'Brake', side: 'left', icon: 'down' } },
 };
 
-const DEMO_PROGRESS: LoadProgress = { loaded: 5, total: 12, fraction: 0.42, label: 'Streaming course 4 of 9' };
+const DEMO_PROGRESS: LoadProgress = {
+  loaded: 5,
+  total: 12,
+  fraction: 0.42,
+  label: 'Streaming course 4 of 9',
+};
 
 const DEMO_OUTCOMES: Record<string, Outcome> = {
   win: {
@@ -102,7 +117,17 @@ const DEMO_OUTCOMES: Record<string, Outcome> = {
   },
 };
 
-function Section({ id, title, note, children }: { id: string; title: string; note?: string; children: ReactNode }) {
+function Section({
+  id,
+  title,
+  note,
+  children,
+}: {
+  id: string;
+  title: string;
+  note?: string;
+  children: ReactNode;
+}) {
   return (
     <section className="dev-section" id={id}>
       <div className="dev-section__head">
@@ -115,7 +140,17 @@ function Section({ id, title, note, children }: { id: string; title: string; not
 }
 
 /** A fake "rendered game" surface the HUD/overlay previews sit on. */
-function CanvasTile({ game, label, children, style }: { game: number; label: string; children: ReactNode; style?: Record<string, string> }) {
+function CanvasTile({
+  game,
+  label,
+  children,
+  style,
+}: {
+  game: number;
+  label: string;
+  children: ReactNode;
+  style?: Record<string, string>;
+}) {
   const poster = FAKE_GAMES[game]?.posterUrl ?? '';
   return (
     <figure className="dev-tile">
@@ -146,10 +181,15 @@ function LobbySection({ onSettings }: { onSettings: () => void }) {
           <CategoryFilter categories={CATEGORIES} value={category} onChange={setCategory} />
           <SearchInput value={query} onChange={setQuery} />
         </div>
-        <GameGrid games={filtered} onOpen={(game) => setOpenGame(game.id)} emptyMessage="Nothing matches — try another category." />
+        <GameGrid
+          games={filtered}
+          onOpen={(game) => setOpenGame(game.id)}
+          emptyMessage="Nothing matches — try another category."
+        />
         {openGame && (
           <p className="dev-note">
-            Opened <strong>{FAKE_GAMES.find((g) => g.id === openGame)?.title}</strong> — in the portal this routes to the game page.
+            Opened <strong>{FAKE_GAMES.find((g) => g.id === openGame)?.title}</strong> — in the portal this
+            routes to the game page.
           </p>
         )}
       </div>
@@ -160,7 +200,11 @@ function LobbySection({ onSettings }: { onSettings: () => void }) {
 
 function GamePageSection({ onPlay }: { onPlay: () => void }) {
   return (
-    <Section id="game" title="Game page" note="Screenshot gallery plus the detail panel with mode / player selection.">
+    <Section
+      id="game"
+      title="Game page"
+      note="Screenshot gallery plus the detail panel with mode / player selection."
+    >
       <div className="dev-gamepage">
         <div className="dev-gamepage__main">
           <ScreenshotGallery screenshots={DETAIL_GAME.screenshotUrls} alt={DETAIL_GAME.title} />
@@ -174,7 +218,11 @@ function GamePageSection({ onPlay }: { onPlay: () => void }) {
 
 function HudSection() {
   return (
-    <Section id="hud" title="HUD states" note="Metrics / bars / score / combo / toasts / actions, plus banner and countdown.">
+    <Section
+      id="hud"
+      title="HUD states"
+      note="Metrics / bars / score / combo / toasts / actions, plus banner and countdown."
+    >
       <div className="dev-tiles dev-tiles--hud">
         <CanvasTile game={0} label="Full running HUD">
           <Hud
@@ -207,7 +255,11 @@ function HudSection() {
           />
         </CanvasTile>
 
-        <CanvasTile game={2} label="Banner moment" style={{ '--pf-game-accent': FAKE_GAMES[2]?.theme.accent ?? 'var(--pf-accent)' }}>
+        <CanvasTile
+          game={2}
+          label="Banner moment"
+          style={{ '--pf-game-accent': FAKE_GAMES[2]?.theme.accent ?? 'var(--pf-accent)' }}
+        >
           <Hud
             state={{
               score: 8600,
@@ -231,22 +283,29 @@ function HudSection() {
   );
 }
 
-function OverlaySection({ settings, onSettingsChange }: { settings: UiSettings; onSettingsChange: (patch: Partial<UiSettings>) => void }) {
-  const virtualLog = useRef<string[]>([]);
-  const [, forceTick] = useState(0);
+function OverlaySection({
+  settings,
+  onSettingsChange,
+}: {
+  settings: UiSettings;
+  onSettingsChange: (patch: Partial<UiSettings>) => void;
+}) {
+  const [touchLog, setTouchLog] = useState<string[]>([]);
   const virtual = {
     set: (action: string, down: boolean) => {
-      virtualLog.current.push(`${action} ${down ? '↓ down' : '↑ up'}`);
-      forceTick((tick) => tick + 1);
+      setTouchLog((prev) => [...prev.slice(-3), `${action} ${down ? 'down' : 'up'}`]);
     },
     setAxis: (action: string, value: number) => {
-      virtualLog.current.push(`${action} ${value.toFixed(2)}`);
-      forceTick((tick) => tick + 1);
+      setTouchLog((prev) => [...prev.slice(-3), `${action} ${value.toFixed(2)}`]);
     },
   };
 
   return (
-    <Section id="overlays" title="Overlays" note="Pause, results in all three tones, loading, error, touch controls, settings.">
+    <Section
+      id="overlays"
+      title="Overlays"
+      note="Pause, results in all three tones, loading, error, touch controls, settings."
+    >
       <div className="dev-tiles dev-tiles--overlays">
         <CanvasTile game={1} label="Pause menu">
           <PauseMenu
@@ -257,17 +316,30 @@ function OverlaySection({ settings, onSettingsChange }: { settings: UiSettings; 
           />
         </CanvasTile>
         <CanvasTile game={0} label="Results — win, 3 stars, new best">
-          <ResultsScreen outcome={DEMO_OUTCOMES.win as Outcome} onAction={(id) => console.log('outcome', id)} />
+          <ResultsScreen
+            outcome={DEMO_OUTCOMES.win as Outcome}
+            onAction={(id) => console.log('outcome', id)}
+          />
         </CanvasTile>
-        <CanvasTile game={1} label="Results — lose, 0 stars" style={{ '--pf-game-accent': FAKE_GAMES[1]?.theme.accent ?? 'var(--pf-accent)' }}>
-          <ResultsScreen outcome={DEMO_OUTCOMES.lose as Outcome} onAction={(id) => console.log('outcome', id)} />
+        <CanvasTile
+          game={1}
+          label="Results — lose, 0 stars"
+          style={{ '--pf-game-accent': FAKE_GAMES[1]?.theme.accent ?? 'var(--pf-accent)' }}
+        >
+          <ResultsScreen
+            outcome={DEMO_OUTCOMES.lose as Outcome}
+            onAction={(id) => console.log('outcome', id)}
+          />
         </CanvasTile>
         <CanvasTile
           game={1}
           label="Results — complete, 2 stars, rank"
           style={{ '--pf-game-accent': FAKE_GAMES[1]?.theme.accent2 ?? 'var(--pf-accent-2)' }}
         >
-          <ResultsScreen outcome={DEMO_OUTCOMES.complete as Outcome} onAction={(id) => console.log('outcome', id)} />
+          <ResultsScreen
+            outcome={DEMO_OUTCOMES.complete as Outcome}
+            onAction={(id) => console.log('outcome', id)}
+          />
         </CanvasTile>
         <CanvasTile game={4} label="Loading screen">
           <LoadingScreen progress={DEMO_PROGRESS} title={FAKE_GAMES[4]?.title ?? 'Loading'} />
@@ -281,7 +353,9 @@ function OverlaySection({ settings, onSettingsChange }: { settings: UiSettings; 
         </CanvasTile>
         <CanvasTile game={5} label="Touch controls (forced visible)">
           <TouchControls bindings={TOUCH_BINDINGS} virtual={virtual} />
-          <div className="dev-touch-log">{virtualLog.current.slice(-4).join('  ·  ') || 'Interact to see virtual input calls'}</div>
+          <div className="dev-touch-log">
+            {touchLog.slice(-4).join('  ·  ') || 'Interact to see virtual input calls'}
+          </div>
         </CanvasTile>
         <div className="dev-tile dev-tile--card">
           <SettingsPanel settings={settings} onChange={onSettingsChange} />
@@ -325,7 +399,14 @@ function BaseSection() {
               Disabled
             </Button>
             <IconButton label="Example icon button" variant="secondary">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
                 <circle cx="12" cy="12" r="9" />
                 <path d="m15 9-6 6m0-6 6 6" />
               </svg>
@@ -353,9 +434,19 @@ function BaseSection() {
         </div>
         <div className="dev-card">
           <h3>Inputs</h3>
-          <Toggle checked={checked} onChange={setChecked} label="Show ghosts" description="Replays of your best run." />
+          <Toggle
+            checked={checked}
+            onChange={setChecked}
+            label="Show ghosts"
+            description="Replays of your best run."
+          />
           <Toggle checked={!checked} onChange={(value) => setChecked(!value)} label="Second toggle" />
-          <Slider label="Master volume" value={slider} onChange={setSlider} formatValue={(v) => `${Math.round(v * 100)}%`} />
+          <Slider
+            label="Master volume"
+            value={slider}
+            onChange={setSlider}
+            formatValue={(v) => `${Math.round(v * 100)}%`}
+          />
           <SegmentedControl
             ariaLabel="Example segmented"
             options={[
@@ -409,12 +500,18 @@ function App() {
       <LobbySection onSettings={() => setSettingsOpen(true)} />
       <GamePageSection onPlay={() => console.log('play')} />
       <HudSection />
-      <OverlaySection settings={settings} onSettingsChange={(patch) => setSettings((prev) => ({ ...prev, ...patch }))} />
+      <OverlaySection
+        settings={settings}
+        onSettingsChange={(patch) => setSettings((prev) => ({ ...prev, ...patch }))}
+      />
       <BaseSection />
       <SiteFooter />
 
       <Modal open={settingsOpen} onClose={() => setSettingsOpen(false)} title="Settings">
-        <SettingsPanel settings={settings} onChange={(patch) => setSettings((prev) => ({ ...prev, ...patch }))} />
+        <SettingsPanel
+          settings={settings}
+          onChange={(patch) => setSettings((prev) => ({ ...prev, ...patch }))}
+        />
       </Modal>
     </ThemeProvider>
   );

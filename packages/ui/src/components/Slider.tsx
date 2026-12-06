@@ -3,7 +3,16 @@ import type { SliderProps } from './types';
 import './Slider.css';
 
 /** Labelled range input with a numeric readout. Used for volume levels. */
-export function Slider({ label, value, onChange, min = 0, max = 1, step = 0.05, formatValue, disabled }: SliderProps) {
+export function Slider({
+  label,
+  value,
+  onChange,
+  min = 0,
+  max = 1,
+  step = 0.05,
+  formatValue,
+  disabled,
+}: SliderProps) {
   const id = useId();
   const readout = formatValue ? formatValue(value) : String(Math.round(value * 100) / 100);
   return (

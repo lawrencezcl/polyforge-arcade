@@ -12,7 +12,11 @@ export function ScreenshotGallery({ screenshots, alt }: ScreenshotGalleryProps) 
   return (
     <figure className="pf-gallery">
       <div className="pf-gallery__stage">
-        <img src={current} alt={`${alt} screenshot ${safeIndex + 1} of ${screenshots.length}`} decoding="async" />
+        <img
+          src={current}
+          alt={`${alt} screenshot ${safeIndex + 1} of ${screenshots.length}`}
+          decoding="async"
+        />
       </div>
       {screenshots.length > 1 && (
         <div className="pf-gallery__strip" role="group" aria-label={`${alt} screenshots`}>

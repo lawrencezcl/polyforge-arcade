@@ -3,7 +3,13 @@ import type { GameGridProps } from './types';
 import './lobby.css';
 
 /** Responsive auto-fill grid of game cards (4 → 3 → 2 → 1 columns). */
-export function GameGrid({ games, onOpen, hrefBase, renderCard, emptyMessage = 'No games found' }: GameGridProps) {
+export function GameGrid({
+  games,
+  onOpen,
+  hrefBase,
+  renderCard,
+  emptyMessage = 'No games found',
+}: GameGridProps) {
   if (games.length === 0) {
     return (
       <div className="pf-grid pf-grid--empty">

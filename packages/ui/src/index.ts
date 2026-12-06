@@ -10,16 +10,12 @@
 
 // --- theme + hooks ---------------------------------------------------------
 
-export { ThemeProvider, applyMotionPreference } from './theme/ThemeProvider';
+export { ThemeProvider } from './theme/ThemeProvider';
+export { applyMotionPreference } from './theme/motion';
 export { useTheme } from './theme/useTheme';
 export { useStore } from './hooks/useStore';
 export { useHeldTrue } from './hooks/useHeldTrue';
-export type {
-  ThemePreference,
-  ResolvedTheme,
-  ThemeContextValue,
-  GameThemeVars,
-} from './theme/types';
+export type { ThemePreference, ResolvedTheme, ThemeContextValue, GameThemeVars } from './theme/types';
 
 // --- base components ---------------------------------------------------------
 
@@ -76,12 +72,7 @@ export type {
   Difficulty,
   GameStatus,
 } from './lobby/types';
-export {
-  CATEGORY_LABELS,
-  DIFFICULTY_LABELS,
-  DIFFICULTY_LEVELS,
-  STATUS_LABELS,
-} from './lobby/types';
+export { CATEGORY_LABELS, DIFFICULTY_LABELS, DIFFICULTY_LEVELS, STATUS_LABELS } from './lobby/types';
 
 // --- in-game -------------------------------------------------------------------
 

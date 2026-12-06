@@ -54,10 +54,8 @@
 
   /* Typography */
   --pf-font-display:
-    'Bricolage Grotesque Variable', 'Bricolage Grotesque', 'Avenir Next', 'Segoe UI', system-ui,
-    sans-serif;
-  --pf-font-body:
-    'Nunito Sans Variable', 'Nunito Sans', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+    'Bricolage Grotesque Variable', 'Bricolage Grotesque', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+  --pf-font-body: 'Nunito Sans Variable', 'Nunito Sans', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
   --pf-fs-2xs: 11px;
   --pf-fs-xs: 12px;
   --pf-fs-sm: 13.5px;

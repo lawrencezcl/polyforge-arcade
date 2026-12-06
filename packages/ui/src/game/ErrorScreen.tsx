@@ -7,7 +7,13 @@ import './game.css';
  * Friendly mount/runtime failure screen. The raw message is summarised in a
  * monospace box so the page never reads like a raw stack trace.
  */
-export function ErrorScreen({ message, title = 'Something went wrong', detail, onRetry, onExit }: ErrorScreenProps) {
+export function ErrorScreen({
+  message,
+  title = 'Something went wrong',
+  detail,
+  onRetry,
+  onExit,
+}: ErrorScreenProps) {
   return (
     <div className="pf-overlay pf-overlay--error">
       <div className="pf-error" role="alert">

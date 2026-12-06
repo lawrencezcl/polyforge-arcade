@@ -17,7 +17,9 @@
   font-weight: 600;
   color: var(--pf-text-2);
   white-space: nowrap;
-  transition: background var(--pf-t-fast) var(--pf-ease), color var(--pf-t-fast) var(--pf-ease);
+  transition:
+    background var(--pf-t-fast) var(--pf-ease),
+    color var(--pf-t-fast) var(--pf-ease);
 }
 
 .pf-segmented--sm .pf-segmented__item {

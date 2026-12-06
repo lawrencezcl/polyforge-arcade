@@ -55,7 +55,9 @@ export function SettingsPanel({ settings, onChange }: SettingsPanelProps) {
           ariaLabel="Graphics quality"
           size="md"
         />
-        <p className="pf-settings__hint">Auto picks a tier from the device; games scale particles and shadows to match.</p>
+        <p className="pf-settings__hint">
+          Auto picks a tier from the device; games scale particles and shadows to match.
+        </p>
       </SettingsSection>
 
       <SettingsSection icon={<Volume2 size={16} />} title="Audio">
@@ -87,9 +89,7 @@ export function SettingsPanel({ settings, onChange }: SettingsPanelProps) {
         <SegmentedControl
           options={MOTION_OPTIONS}
           value={motionValue}
-          onChange={(value) =>
-            apply({ reducedMotion: value === 'system' ? null : value === 'on' })
-          }
+          onChange={(value) => apply({ reducedMotion: value === 'system' ? null : value === 'on' })}
           ariaLabel="Motion effects"
           size="md"
         />
@@ -108,7 +108,11 @@ export function SettingsPanel({ settings, onChange }: SettingsPanelProps) {
       </SettingsSection>
 
       <p className="pf-settings__reset-row">
-        <button type="button" className="pf-settings__reset" onClick={() => onChange({ ...DEFAULT_UI_SETTINGS })}>
+        <button
+          type="button"
+          className="pf-settings__reset"
+          onClick={() => onChange({ ...DEFAULT_UI_SETTINGS })}
+        >
           Reset to defaults
         </button>
       </p>
