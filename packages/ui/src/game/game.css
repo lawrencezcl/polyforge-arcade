@@ -126,6 +126,8 @@
   pointer-events: none;
   font-family: var(--pf-font-body);
   color: var(--pf-text);
+  container-type: size;
+  container-name: pf-hud;
 }
 
 .pf-hud__top-left {
@@ -441,6 +443,49 @@
   background: rgba(255, 255, 255, 0.1);
   border-color: rgba(255, 255, 255, 0.18);
   color: var(--pf-text-2);
+}
+
+/* Narrow canvases (phones, portrait): the clusters cannot share the top row,
+   so the combo docks under the score and toasts drop below the left cluster.
+   Kept after the base rules so it wins the cascade at equal specificity. */
+@container pf-hud (max-width: 700px) {
+  .pf-hud__combo {
+    top: 122px;
+    left: auto;
+    right: var(--pf-s-4);
+    transform: none;
+  }
+
+  .pf-hud__toasts {
+    top: 142px;
+    left: auto;
+    right: var(--pf-s-4);
+    transform: none;
+    align-items: flex-end;
+    justify-items: end;
+  }
+
+  .pf-hud-metric {
+    padding: 5px 9px;
+  }
+
+  .pf-hud-score__value {
+    font-size: var(--pf-fs-xl);
+  }
+
+  .pf-hud__bars {
+    width: 150px;
+  }
+
+  .pf-hud__actions {
+    flex-wrap: wrap;
+    max-width: calc(100% - 24px);
+    bottom: var(--pf-s-3);
+  }
+
+  .pf-hud__banner {
+    font-size: clamp(24px, 8vw, 34px);
+  }
 }
 
 /* --- countdown ------------------------------------------------------------------ */
