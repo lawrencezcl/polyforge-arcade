@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import type { CSSProperties } from 'react';
 import type { ProgressBarProps } from './types';
 import './ProgressBar.css';
 
@@ -34,7 +35,7 @@ export function ProgressBar({ value, label, showPercent = false, size = 'md', co
         aria-valuenow={indeterminate ? undefined : Math.round(clamped * 100)}
         aria-labelledby={label ? id : undefined}
         aria-label={label ? undefined : 'Progress'}
-        style={color ? { '--pf-progress-color': color } : undefined}
+        style={color ? ({ '--pf-progress-color': color } as CSSProperties) : undefined}
       >
         <div
           className="pf-progress__fill"

@@ -1,5 +1,5 @@
 import { BrandMark } from './BrandMark';
-import type { SiteFooterColumn } from './types';
+import type { SiteFooterColumn, SiteFooterProps } from './types';
 import './lobby.css';
 
 const DEFAULT_COLUMNS: SiteFooterColumn[] = [
@@ -27,11 +27,6 @@ const DEFAULT_COLUMNS: SiteFooterColumn[] = [
     ],
   },
 ];
-
-export interface SiteFooterProps {
-  columns?: SiteFooterColumn[];
-  note?: string;
-}
 
 /** Quiet site footer: brand line, link columns, copyright. */
 export function SiteFooter({ columns = DEFAULT_COLUMNS, note = 'Handmade miniature games. Play nicely.' }: SiteFooterProps) {

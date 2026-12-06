@@ -1,9 +1,8 @@
 import { useState } from 'react';
-import type { GameMeta } from '@polyforge/game-sdk';
 import { Badge } from '../components/Badge';
 import type { BadgeTone } from '../components/types';
+import type { GameCardProps, GameStatus } from './types';
 import { CATEGORY_LABELS, DIFFICULTY_LABELS, DIFFICULTY_LEVELS, STATUS_LABELS } from './types';
-import type { GameStatus } from './types';
 import './lobby.css';
 
 const STATUS_TONES: Record<GameStatus, BadgeTone> = {
@@ -11,13 +10,6 @@ const STATUS_TONES: Record<GameStatus, BadgeTone> = {
   classic: 'neutral',
   beta: 'info',
 };
-
-export interface GameCardProps {
-  game: GameMeta;
-  /** Called on click / Enter. Provide `href` instead for plain links. */
-  onOpen?: (game: GameMeta) => void;
-  href?: string;
-}
 
 /**
  * Catalog tile: lazy poster, title, tagline, category, difficulty dots and a

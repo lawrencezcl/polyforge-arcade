@@ -1,10 +1,6 @@
 import { useState } from 'react';
+import type { ScreenshotGalleryProps } from './types';
 import './lobby.css';
-
-export interface ScreenshotGalleryProps {
-  screenshots: string[];
-  alt: string;
-}
 
 /** Main image with a thumbnail strip. Thumbs are real buttons (44 px target). */
 export function ScreenshotGallery({ screenshots, alt }: ScreenshotGalleryProps) {

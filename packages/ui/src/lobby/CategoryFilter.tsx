@@ -1,13 +1,5 @@
-import type { CategoryId } from '@polyforge/game-sdk';
-import type { CategoryOption } from './types';
+import type { CategoryFilterProps } from './types';
 import './lobby.css';
-
-export interface CategoryFilterProps {
-  categories: CategoryOption[];
-  value: CategoryId | 'all';
-  onChange: (value: CategoryId | 'all') => void;
-  ariaLabel?: string;
-}
 
 /** Row of selection chips. Scrolls horizontally on narrow screens. */
 export function CategoryFilter({ categories, value, onChange, ariaLabel = 'Filter by category' }: CategoryFilterProps) {

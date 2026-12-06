@@ -1,27 +1,19 @@
 import { Play } from 'lucide-react';
-import type { GameMeta } from '@polyforge/game-sdk';
 import { Button } from '../components/Button';
+import type { HeroFeatureProps } from './types';
 import { DIFFICULTY_LABELS, DIFFICULTY_LEVELS, STATUS_LABELS } from './types';
 import { BrandMark } from './BrandMark';
 import './lobby.css';
 
-export interface HeroFeatureProps {
-  meta: GameMeta;
-  playLabel?: string;
-  onPlay?: (meta: GameMeta) => void;
-  href?: string;
-  eyebrow?: string;
-}
-
 /**
  * The flagship billboard: poster right, pitch left, one loud call to action.
- * The panel picks up the game's own theme colors (`--pf-hero-*`) for its
+ * The panel picks up the game's own theme colors (`--pf-game-accent`) for its
  * eyebrow and poster fallback so it immediately reads as "this game".
  */
 export function HeroFeature({ meta, playLabel = 'Play now', onPlay, href, eyebrow = 'Featured' }: HeroFeatureProps) {
   const themeStyle: Record<string, string> = {
-    '--pf-hero-accent': meta.theme?.accent ?? 'var(--pf-accent)',
-    '--pf-hero-accent-2': meta.theme?.accent2 ?? 'var(--pf-accent-2)',
+    '--pf-game-accent': meta.theme?.accent ?? 'var(--pf-accent)',
+    '--pf-game-accent-2': meta.theme?.accent2 ?? 'var(--pf-accent-2)',
   };
   const level = DIFFICULTY_LEVELS[meta.difficulty];
   return (

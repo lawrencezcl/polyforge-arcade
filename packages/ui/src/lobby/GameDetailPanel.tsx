@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
-import type { GameMeta, StartOptions } from '@polyforge/game-sdk';
 import { Play } from 'lucide-react';
 import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
 import { SegmentedControl } from '../components/SegmentedControl';
+import type { GameDetailPanelProps } from './types';
 import { CATEGORY_LABELS, DIFFICULTY_LABELS, STATUS_LABELS } from './types';
 import './lobby.css';
 
@@ -13,14 +13,6 @@ const DEVICE_LABELS: Record<string, string> = {
   touch: 'Touch',
   gamepad: 'Gamepad',
 };
-
-export interface GameDetailPanelProps {
-  meta: GameMeta;
-  /** Called with the chosen mode and player count when Play is pressed. */
-  onPlay?: (options: StartOptions) => void;
-  playLabel?: string;
-  className?: string;
-}
 
 /**
  * Game page sidebar: pitch, mode and player selection, how-to-play steps and

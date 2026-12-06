@@ -1,24 +1,22 @@
-import { Search, Settings } from 'lucide-react';
+import { Settings } from 'lucide-react';
 import { BrandMark } from './BrandMark';
 import { SearchInput } from './SearchInput';
 import { IconButton } from '../components/IconButton';
+import type { SiteHeaderProps } from './types';
 import './lobby.css';
-
-export interface SiteHeaderProps {
-  brandHref?: string;
-  /** Controlled search box; the header renders no search when omitted. */
-  query?: string;
-  onQueryChange?: (query: string) => void;
-  onSearchSubmit?: (query: string) => void;
-  searchPlaceholder?: string;
-  onSettings?: () => void;
-}
 
 /**
  * Sticky site chrome: brand, search entry, settings. Compact by design — the
  * content is the star, the header is a thin quiet bar.
  */
-export function SiteHeader({ brandHref = '/', query, onQueryChange, onSearchSubmit, searchPlaceholder, onSettings }: SiteHeaderProps) {
+export function SiteHeader({
+  brandHref = '/',
+  query,
+  onQueryChange,
+  onSearchSubmit,
+  searchPlaceholder,
+  onSettings,
+}: SiteHeaderProps) {
   const hasSearch = query !== undefined && onQueryChange !== undefined;
   return (
     <header className="pf-header">
