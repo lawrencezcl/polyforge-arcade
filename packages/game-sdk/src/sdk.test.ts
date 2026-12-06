@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defineGame, validateGameDefinition } from './define';
+import { dailySeed, dateKey } from './index';
 import type { GameDefinition, GameMetaInput } from './index';
 import { createMockContext, createMockRng } from './testing';
 
@@ -50,6 +51,74 @@ describe('validateGameDefinition', () => {
       ],
     };
     expect(validateGameDefinition(def)).toContain('duplicate asset key "a"');
+  });
+
+  it('requires a score range on leaderboard modes and plain media file names', () => {
+    const problems = validateGameDefinition(
+      definition({
+        modes: [{ id: 'daily', name: 'Daily', leaderboard: true }],
+        media: { poster: 'https://cdn.example.com/poster.jpg' },
+      })
+    );
+    expect(problems).toContain('meta.modes[0].scoreRange is required for a leaderboard mode');
+    expect(problems).toContain(
+      'media files must be plain names like "poster.jpg", got "https://cdn.example.com/poster.jpg"'
+    );
+    expect(
+      validateGameDefinition(
+        definition({
+          modes: [
+            {
+              id: 'daily',
+              name: 'Daily',
+              leaderboard: true,
+              scoring: 'lower',
+              scoreRange: { min: 3, max: 60 },
+            },
+          ],
+        })
+      )
+    ).toEqual([]);
+  });
+
+  it('rejects malformed modes', () => {
+    const problems = validateGameDefinition(
+      definition({
+        modes: [
+          { id: 'Daily', name: '' },
+          { id: 'daily', name: 'Again', players: { min: 4, max: 2 } },
+        ],
+      })
+    );
+    expect(problems).toContain('meta.modes[0].id must be kebab-case');
+    expect(problems).toContain('meta.modes[0].name is required');
+    expect(problems).toContain('meta.modes[1].players needs integer bounds with 1 <= min <= max');
+  });
+});
+
+describe('daily seeds', () => {
+  it('is stable per game and UTC day, and differs across games and days', () => {
+    const noon = new Date('2026-12-06T12:00:00Z');
+    expect(dailySeed('micro-golf', noon)).toBe(dailySeed('micro-golf', noon));
+    expect(dailySeed('micro-golf', '2026-12-06')).toBe(dailySeed('micro-golf', noon));
+    expect(dailySeed('micro-golf', noon)).not.toBe(dailySeed('neon-drift', noon));
+    expect(dailySeed('micro-golf', noon)).not.toBe(dailySeed('micro-golf', new Date('2026-12-07T12:00:00Z')));
+    const value = dailySeed('micro-golf', noon);
+    expect(Number.isInteger(value)).toBe(true);
+    expect(value).toBeGreaterThanOrEqual(0);
+    expect(value).toBeLessThanOrEqual(0xffffffff);
+    // 23:30 UTC on the 6th is already the 7th in Shanghai, but the seed follows the UTC day.
+    expect(dailySeed('micro-golf', new Date('2026-12-06T23:30:00Z'))).toBe(
+      dailySeed('micro-golf', '2026-12-06')
+    );
+  });
+
+  it('formats a date key in the requested zone and survives an unknown zone', () => {
+    const date = new Date('2026-12-06T23:30:00Z');
+    expect(dateKey(date, 'UTC')).toBe('2026-12-06');
+    expect(dateKey(date, 'Asia/Shanghai')).toBe('2026-12-07');
+    expect(dateKey(date, 'Mars/Olympus_Mons')).toBe('2026-12-06');
+    expect(() => dailySeed('micro-golf', '12/06/2026')).toThrow(/YYYY-MM-DD/);
   });
 });
 
@@ -152,6 +221,30 @@ describe('createMockContext', () => {
     expect(ctx.outcomes).toHaveLength(1);
     expect(ctx.events[0]).toEqual({ name: 'hole_complete', data: { hole: 1 } });
     expect(ctx.audio.calls).toEqual([{ kind: 'sfx', key: 'hit' }]);
+  });
+
+  it('records loops and the changes made to them', () => {
+    const ctx = createMockContext();
+    const roll = ctx.audio.loop('roll', { volume: 0.2 });
+    roll.set({ pitch: 1.5 });
+    roll.set({ volume: 0.8 });
+    roll.stop(0.3);
+    expect(ctx.audio.loops).toHaveLength(1);
+    expect(ctx.audio.loops[0]).toMatchObject({
+      key: 'roll',
+      changes: [{ pitch: 1.5 }, { volume: 0.8 }],
+      stopped: true,
+    });
+    ctx.audio.loop('wind');
+    expect(ctx.audio.loops.map((loop) => loop.key)).toEqual(['roll', 'wind']);
+  });
+
+  it('exposes a sun and a fill light the game can retune', () => {
+    const ctx = createMockContext();
+    ctx.stage.sun.position.set(1, 2, 3);
+    ctx.stage.sun.intensity = 0;
+    expect(() => ctx.stage.setShadowBounds({ x: 0, y: 0, z: 0 }, 12)).not.toThrow();
+    expect(ctx.stage.fill.isHemisphereLight).toBe(true);
   });
 
   it('throws a helpful error when a game without physics touches the physics world', () => {

@@ -14,6 +14,7 @@
 import * as THREE from 'three';
 import type {
   AssetStore,
+  AudioLoop,
   AudioService,
   BurstOptions,
   CameraFollowOptions,
@@ -172,20 +173,47 @@ export function createMockInput(bindings: InputBindings = {}, isTouch = false): 
 
 export interface MockAudio extends AudioService {
   readonly calls: Array<{ kind: 'sfx' | 'music'; key: string | null }>;
+  /** Every loop started through `loop()`, in order. */
+  readonly loops: MockLoop[];
+}
+
+export interface MockLoop extends AudioLoop {
+  readonly key: string;
+  /** Every `set` call, in order. */
+  readonly changes: Array<{ volume?: number; pitch?: number; pan?: number }>;
+  stopped: boolean;
 }
 
 export function createMockAudio(): MockAudio {
   const calls: MockAudio['calls'] = [];
+  const loops: MockLoop[] = [];
   const volumes = { master: 1, sfx: 1, music: 1 };
   let muted = false;
+  const loop = (key: string): AudioLoop => {
+    const mock: MockLoop = {
+      key,
+      changes: [],
+      stopped: false,
+      set: (opts) => {
+        mock.changes.push({ ...opts });
+      },
+      stop: () => {
+        mock.stopped = true;
+      },
+    };
+    loops.push(mock);
+    return mock;
+  };
   return {
     calls,
+    loops,
     sfx: (key) => {
       calls.push({ kind: 'sfx', key });
     },
     music: (key) => {
       calls.push({ kind: 'music', key });
     },
+    loop,
     setVolume: (bus, volume) => {
       volumes[bus] = volume;
     },
@@ -285,6 +313,11 @@ export function createMockStage(size: Partial<StageSize> = {}): Stage {
   camera.lookAt(0, 0, 0);
   const root = new THREE.Group();
   scene.add(root);
+  const sun = new THREE.DirectionalLight(0xfff2d9, 3);
+  sun.position.set(8, 14, 6);
+  scene.add(sun, sun.target);
+  const fill = new THREE.HemisphereLight(0xbfd9ff, 0x5f8a4e, 1);
+  scene.add(fill);
   const noop = (): void => undefined;
   const unsubscribe = (): (() => void) => noop;
   const canvas = typeof document === 'undefined' ? null : document.createElement('canvas');
@@ -294,6 +327,8 @@ export function createMockStage(size: Partial<StageSize> = {}): Stage {
     // Tests never render; games only read `renderer` for capabilities.
     renderer: { capabilities: { isWebGL2: true }, domElement: canvas } as unknown as THREE.WebGLRenderer,
     root,
+    sun,
+    fill,
     quality: 'high',
     size: { width: 1280, height: 720, dpr: 1, ...size },
     setPost: noop,
@@ -301,6 +336,7 @@ export function createMockStage(size: Partial<StageSize> = {}): Stage {
     setClearColor: noop,
     setFog: noop,
     setShadows: noop,
+    setShadowBounds: noop,
     setQuality: noop,
     render: noop,
     isContextLost: () => false,

@@ -16,7 +16,7 @@
 import type * as THREE from 'three';
 
 /** Bump the minor for additive changes, the major for breaking ones. */
-export const CONTRACT_VERSION = '1.0.0';
+export const CONTRACT_VERSION = '1.1.0';
 
 export type GameId = string;
 export type QualityTier = 'low' | 'medium' | 'high';
@@ -46,6 +46,7 @@ export interface ControlHint {
 }
 
 export interface GameModeMeta {
+  /** kebab-case, unique within the game. */
   id: string;
   name: string;
   description?: string;
@@ -53,10 +54,20 @@ export interface GameModeMeta {
   seeded?: boolean;
   /** Scores in this mode are submitted to the online leaderboard. */
   leaderboard?: boolean;
+  /** Which score is better. Default `higher`. */
+  scoring?: 'higher' | 'lower';
+  /** How many local players (pass-and-play) the mode takes. Default `{ min: 1, max: 1 }`. */
+  players?: { min: number; max: number };
+  /** Plausible score limits. Required for leaderboard modes; the server rejects anything outside them. */
+  scoreRange?: { min: number; max: number };
 }
 
 export interface GameMedia {
-  /** File names inside `games/<slug>/media/`. Poster is 1200x630 (OG), thumbnail 16:9. */
+  /**
+   * Plain file names inside `games/<slug>/media/`, e.g. `poster.jpg`. The portal
+   * resolves them to URLs, so `meta.ts` must not use `new URL(...)`.
+   * Poster is 1200x630 (OG), thumbnail 16:9.
+   */
   poster: string;
   thumbnail?: string;
   screenshots?: string[];
@@ -282,11 +293,35 @@ export interface MusicOptions {
 
 export type AudioBusName = 'master' | 'sfx' | 'music';
 
+export interface LoopOptions {
+  /** 0..1, default 1. */
+  volume?: number;
+  /** Playback-rate multiplier, default 1. */
+  pitch?: number;
+  /** -1 (left) .. 1 (right), default 0. */
+  pan?: number;
+}
+
+/** A sound that keeps playing until stopped, modulated from `render` or `step`: rolling, engines, wind. */
+export interface AudioLoop {
+  /** Changes volume, pitch or pan without restarting the sound. */
+  set(opts?: LoopOptions): void;
+  /** Fades out over `fadeSeconds` (default 0.05) and releases the voice. Safe to call more than once. */
+  stop(fadeSeconds?: number): void;
+}
+
 export interface AudioBus {
   /** Plays a loaded sample by its asset key; falls back to a short synth blip while assets are missing. */
   sfx(key: string, opts?: SfxOptions): void;
   /** Cross-fades to a loaded track by asset key, or stops playback with `null`. */
   music(key: string | null, opts?: MusicOptions): void;
+  /**
+   * Starts a sound that loops until `stop`. Without a loaded sample the engine
+   * synthesises a bed from the key's family (`roll`, `engine`, `wind`, `water`,
+   * `hum`, `fire`). Never throws; before `unlock` the loop starts silently and
+   * becomes audible on the first gesture.
+   */
+  loop(key: string, opts?: LoopOptions): AudioLoop;
   setVolume(bus: AudioBusName, volume: number): void;
   getVolume(bus: AudioBusName): number;
   setMuted(muted: boolean): void;
@@ -536,6 +571,14 @@ export interface Stage {
   readonly renderer: THREE.WebGLRenderer;
   /** The game's own container. Everything under it is disposed when the game unloads. */
   readonly root: THREE.Group;
+  /**
+   * The stage's key light: a shadow-casting directional light that each
+   * environment preset aims and tints. Games may re-aim it, change its colour,
+   * or set its intensity to 0 when they bring their own lighting.
+   */
+  readonly sun: THREE.DirectionalLight;
+  /** Sky/ground fill that matches the environment preset. */
+  readonly fill: THREE.HemisphereLight;
   readonly quality: QualityTier;
   readonly size: StageSize;
   setPost(profile: PostProfile): void;
@@ -549,6 +592,12 @@ export interface Stage {
       | null
   ): void;
   setShadows(enabled: boolean): void;
+  /**
+   * Keeps a play area in sharp shadow focus: `center` and `radius` in metres
+   * size the shadow camera. Default is a 20 m radius around the origin; a
+   * larger area spreads the same shadow map thinner.
+   */
+  setShadowBounds(center: Vec3, radius: number): void;
   /** Applies a tier: pixel ratio, shadows and the post-processing features that fit it. */
   setQuality(tier: QualityTier): void;
   /** Draws the scene through the active post-processing profile. Called by the runtime after `game.render`. */
@@ -756,3 +805,4 @@ export interface MountOptions {
 }
 
 export { defineGame, validateGameDefinition, validateGameMeta } from './define';
+export { dateKey, dailySeed } from './daily';
