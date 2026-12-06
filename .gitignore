@@ -8,3 +8,10 @@ coverage/
 !.env.example
 .playwright-cli/
 .aistudio/
+generated-3d/
+playwright-report/
+test-results/
+blob-report/
+.wrangler/
+.vite/
+*.tsbuildinfo
