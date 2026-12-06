@@ -1,0 +1,64 @@
+.pf-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--pf-font-body);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  border-radius: var(--pf-r-full);
+  border: 1px solid var(--pf-line);
+  white-space: nowrap;
+}
+
+.pf-badge--md {
+  height: 26px;
+  padding: 0 10px;
+  font-size: var(--pf-fs-2xs);
+}
+
+.pf-badge--sm {
+  height: 22px;
+  padding: 0 8px;
+  font-size: 10px;
+}
+
+.pf-badge--neutral {
+  background: var(--pf-surface-2);
+  color: var(--pf-text-2);
+}
+
+.pf-badge--accent {
+  background: var(--pf-accent-soft);
+  border-color: color-mix(in srgb, var(--pf-accent) 35%, transparent);
+  color: var(--pf-accent);
+}
+
+.pf-badge--accent2 {
+  background: var(--pf-accent-2-soft);
+  border-color: color-mix(in srgb, var(--pf-accent-2) 35%, transparent);
+  color: var(--pf-accent-2);
+}
+
+.pf-badge--success {
+  background: var(--pf-success-soft);
+  border-color: color-mix(in srgb, var(--pf-success) 35%, transparent);
+  color: var(--pf-success);
+}
+
+.pf-badge--warn {
+  background: var(--pf-warn-soft);
+  border-color: color-mix(in srgb, var(--pf-warn) 35%, transparent);
+  color: var(--pf-warn);
+}
+
+.pf-badge--danger {
+  background: var(--pf-danger-soft);
+  border-color: color-mix(in srgb, var(--pf-danger) 35%, transparent);
+  color: var(--pf-danger);
+}
+
+.pf-badge--info {
+  background: var(--pf-info-soft);
+  border-color: color-mix(in srgb, var(--pf-info) 35%, transparent);
+  color: var(--pf-info);
+}

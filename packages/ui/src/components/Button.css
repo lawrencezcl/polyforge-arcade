@@ -1,0 +1,99 @@
+.pf-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--pf-s-2);
+  font-family: var(--pf-font-display);
+  font-weight: 620;
+  letter-spacing: 0.01em;
+  border-radius: var(--pf-r-md);
+  border: 1px solid transparent;
+  user-select: none;
+  white-space: nowrap;
+  transition:
+    transform var(--pf-t-fast) var(--pf-ease),
+    background var(--pf-t-fast) var(--pf-ease),
+    border-color var(--pf-t-fast) var(--pf-ease),
+    box-shadow var(--pf-t-fast) var(--pf-ease),
+    color var(--pf-t-fast) var(--pf-ease),
+    filter var(--pf-t-fast) var(--pf-ease);
+}
+
+.pf-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.pf-btn:disabled {
+  opacity: 0.45;
+}
+
+.pf-btn__label {
+  display: inline-flex;
+  align-items: center;
+  gap: inherit;
+}
+
+/* Sizes: every height clears the 44 px interaction minimum. */
+.pf-btn--sm {
+  height: 44px;
+  padding: 0 var(--pf-s-4);
+  font-size: var(--pf-fs-sm);
+}
+
+.pf-btn--md {
+  height: 48px;
+  padding: 0 var(--pf-s-5);
+  font-size: var(--pf-fs-md);
+}
+
+.pf-btn--lg {
+  height: 56px;
+  padding: 0 var(--pf-s-6);
+  font-size: var(--pf-fs-lg);
+  border-radius: var(--pf-r-md);
+}
+
+/* Variants: quiet chrome, one loud accent. */
+.pf-btn--primary {
+  background: linear-gradient(180deg, var(--pf-accent-strong), var(--pf-accent));
+  color: var(--pf-on-accent);
+  box-shadow: var(--pf-highlight-strong), var(--pf-shadow-sm);
+}
+
+.pf-btn--primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+  box-shadow: var(--pf-highlight-strong), var(--pf-shadow-md);
+}
+
+.pf-btn--secondary {
+  background: var(--pf-surface);
+  border-color: var(--pf-line);
+  color: var(--pf-text);
+  box-shadow: var(--pf-highlight);
+}
+
+.pf-btn--secondary:hover:not(:disabled) {
+  background: var(--pf-surface-2);
+  border-color: var(--pf-line-strong);
+}
+
+.pf-btn--ghost {
+  background: transparent;
+  color: var(--pf-text-2);
+}
+
+.pf-btn--ghost:hover:not(:disabled) {
+  background: var(--pf-surface);
+  color: var(--pf-text);
+}
+
+.pf-btn--danger {
+  background: var(--pf-danger);
+  color: #fff;
+  box-shadow: var(--pf-highlight), var(--pf-shadow-sm);
+}
+
+.pf-btn--danger:hover:not(:disabled) {
+  filter: brightness(1.08);
+}

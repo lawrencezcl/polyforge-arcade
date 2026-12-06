@@ -1,0 +1,135 @@
+/**
+ * Base layer: reset, document defaults, focus, scrollbars and the few shared
+ * utility classes used across the kit. Fonts are imported from JS so bundlers
+ * hoist the @font-face rules next to this file.
+ *
+ * The kit never styles a consumer's page beyond `:root` custom properties —
+ * everything below scopes to elements the kit renders.
+ */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+:root,
+:root[data-theme] {
+  background: var(--pf-bg);
+}
+
+body {
+  margin: 0;
+  background: var(--pf-bg);
+  color: var(--pf-text);
+  font-family: var(--pf-font-body);
+  font-size: var(--pf-fs-md);
+  line-height: var(--pf-lh-body);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--pf-font-display);
+  font-weight: 640;
+  line-height: var(--pf-lh-tight);
+  letter-spacing: -0.01em;
+  margin: 0;
+  color: var(--pf-text);
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+:focus {
+  outline: none;
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--pf-ring);
+  border-radius: var(--pf-r-sm);
+}
+
+::selection {
+  background: var(--pf-accent-soft);
+  color: var(--pf-text);
+}
+
+* {
+  scrollbar-color: var(--pf-surface-3) transparent;
+  scrollbar-width: thin;
+}
+
+/* --- shared utilities ----------------------------------------------------- */
+
+.pf-eyebrow {
+  font-family: var(--pf-font-body);
+  font-size: var(--pf-fs-2xs);
+  font-weight: 800;
+  letter-spacing: var(--pf-tracking-eyebrow);
+  text-transform: uppercase;
+  color: var(--pf-text-3);
+}
+
+.pf-num {
+  font-family: var(--pf-font-display);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+}
+
+/* Motion kills: the OS preference and the in-app "reduce motion" setting. */
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion='full']) *,
+  :root:not([data-motion='full']) *::before,
+  :root:not([data-motion='full']) *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+:root[data-motion='reduced'] *,
+:root[data-motion='reduced'] *::before,
+:root[data-motion='reduced'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}

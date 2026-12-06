@@ -1,0 +1,36 @@
+.pf-spinner {
+  display: inline-flex;
+  flex: none;
+  animation: pf-spin 800ms linear infinite;
+}
+
+.pf-spinner svg {
+  width: 100%;
+  height: 100%;
+}
+
+.pf-spinner--xs {
+  width: 14px;
+  height: 14px;
+}
+
+.pf-spinner--sm {
+  width: 16px;
+  height: 16px;
+}
+
+.pf-spinner--md {
+  width: 20px;
+  height: 20px;
+}
+
+.pf-spinner--lg {
+  width: 28px;
+  height: 28px;
+}
+
+@keyframes pf-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
