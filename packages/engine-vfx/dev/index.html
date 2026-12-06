@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Polyforge VFX preview</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #12171d;
+        font-family: system-ui, sans-serif;
+      }
+      #app {
+        position: fixed;
+        inset: 0;
+      }
+      #overlay {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+      }
+      #hint {
+        position: fixed;
+        left: 12px;
+        top: 10px;
+        color: rgba(230, 238, 248, 0.66);
+        font-size: 13px;
+        letter-spacing: 0.02em;
+        user-select: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <div id="overlay"></div>
+    <div id="hint">Polyforge Kit — VFX preview · click the ground to burst</div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
