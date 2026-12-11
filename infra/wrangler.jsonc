@@ -6,6 +6,13 @@
   "name": "polyforge-arcade",
   "main": "../apps/worker/src/index.ts",
   "compatibility_date": "2026-11-01",
+  // The apex and www both serve this Worker. These are Custom Domains, so the
+  // platform owns the DNS record and the certificate — there is no CNAME to
+  // pages.dev left to drift out of sync.
+  "routes": [
+    { "pattern": "madeplay.fun", "custom_domain": true },
+    { "pattern": "www.madeplay.fun", "custom_domain": true },
+  ],
   "observability": {
     "enabled": true,
   },
@@ -13,21 +20,30 @@
     // The repo-root dist/ produced by `pnpm build`: legacy site at /,
     // new portal at /next/, prerendered game pages under dist/next/game/.
     "directory": "../dist",
-    // Unknown paths fall back to the SPA (legacy index.html today; the new
-    // portal's index.html after the switch).
-    "not_found_handling": "single-page-application",
-    // Only API calls invoke the Worker; everything else is served straight
-    // from static assets (free, unmetered). The generated dist/_headers file
-    // is honored for static responses.
-    "run_worker_first": ["/api/*"],
+    // Lowercase, no trailing slash — the canonical form the prerender emits in
+    // <link rel="canonical">, the sitemap and every internal link. Requests for
+    // `/games/` are answered with a 307 to `/games`, so there is exactly one URL
+    // per page and no crawlable duplicate.
+    "html_handling": "drop-trailing-slash",
+    // Every route the site serves exists as a real file (prerendered by
+    // tools/legacy-prerender.mjs), so unknown paths can answer a genuine 404
+    // instead of the old "200 + identical shell" soft 404.
+    "not_found_handling": "404-page",
+    // Required for the Worker's ASSETS passthrough: the Worker sees `/` (to 301
+    // legacy ?game= deep links) and must be able to hand non-redirects back to
+    // the asset layer.
+    "binding": "ASSETS",
+    // API calls and the bare `/` invoke the Worker; everything else is served
+    // straight from static assets, free and unmetered. dist/_headers is honored
+    // for static responses.
+    "run_worker_first": ["/api/*", "/"],
   },
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "polyforge-scores",
-      // PLACEHOLDER — replace with the real id from `wrangler d1 create
-      // polyforge-scores` before the first deploy (infra/README.md, step 2).
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      // Created 2026-12-11 (WNAM) via `wrangler d1 create polyforge-scores`.
+      "database_id": "df116f8d-8ae8-4056-8410-ffe41ea40719",
       "migrations_dir": "migrations",
     },
   ],
