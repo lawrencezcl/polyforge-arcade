@@ -3,7 +3,7 @@ import { GameViewport, type GameViewportHandle } from './components/GameViewport
 import { TitleOverlay } from './components/TitleOverlay';
 import { GameHud } from './components/GameHud';
 import { StatusModal } from './components/StatusModal';
-import { GAME_CATALOG, getDailyFeaturedGame, getGameMeta } from './games/shared/catalog';
+import { getDailyFeaturedGame, getGameMeta } from './games/shared/catalog';
 import {
   loadArcadeSave,
   markDailyCompleted,
@@ -12,32 +12,18 @@ import {
   toggleFavoriteGame,
 } from './games/shared/rules';
 import { getDateKey } from './games/shared/rules50';
+import { DEFAULT_GAME_ID, GAMES_PATH, playPagePath } from './routing';
 import type { GameId, GamePhase, HudSnapshot, QualityPreset } from './games/types';
 
-function readInitialUrlParams(): { gameId: GameId; autostart: boolean } {
-  if (typeof window === 'undefined') {
-    return { gameId: 'crash-lab', autostart: false };
-  }
-  const params = new URLSearchParams(window.location.search);
-  const rawGame = params.get('game');
-  const found = GAME_CATALOG.find((g) => g.id === rawGame);
-  const autostart = params.get('autostart') === '1';
-  return {
-    gameId: found ? found.id : 'crash-lab',
-    autostart,
-  };
+interface AppProps {
+  /** `lobby` renders the catalog over the live 3D stage; `play` is the game only. */
+  mode: 'lobby' | 'play';
+  gameId?: GameId;
 }
 
-function syncGameUrlParam(gameId: GameId): void {
-  if (typeof window === 'undefined') return;
-  try {
-    const url = new URL(window.location.href);
-    url.searchParams.set('game', gameId);
-    url.searchParams.delete('autostart');
-    window.history.replaceState({}, '', url.toString());
-  } catch {
-    // ignore history errors in sandboxed iframes
-  }
+/** Full-page navigation — the browser owns the URL, so every game stays shareable. */
+function navigateTo(path: string): void {
+  window.location.assign(path);
 }
 
 const INITIAL_HUD: HudSnapshot = {
@@ -49,11 +35,10 @@ const INITIAL_HUD: HudSnapshot = {
   secondaryValue: 'Ready',
 };
 
-export default function App() {
-  const [{ gameId: initGameId, autostart }] = useState(() => readInitialUrlParams());
+export default function App({ mode, gameId = DEFAULT_GAME_ID }: AppProps) {
   const [initialSave] = useState(() => loadArcadeSave());
-  const [activeGameId, setActiveGameId] = useState<GameId>(initGameId);
-  const [phase, setPhase] = useState<GamePhase>(autostart ? 'playing' : 'title');
+  const [activeGameId, setActiveGameId] = useState<GameId>(gameId);
+  const [phase, setPhase] = useState<GamePhase>(mode === 'play' ? 'playing' : 'title');
   const [quality, setQuality] = useState<QualityPreset>('medium');
   const [muted, setMuted] = useState(false);
   const [victory, setVictory] = useState(false);
@@ -80,16 +65,15 @@ export default function App() {
     document.body.dataset.state = phase;
   }, [phase]);
 
-  // Trigger start on ?autostart=1 after mount
+  // /play/<slug> starts the run on arrival — the URL already said "play".
   useEffect(() => {
-    if (autostart) {
-      setRecentGames(recordRecentGame(initGameId));
-      const id = window.setTimeout(() => {
-        viewportRef.current?.startRun();
-      }, 40);
-      return () => window.clearTimeout(id);
-    }
-  }, [autostart, initGameId]);
+    if (mode !== 'play') return;
+    setRecentGames(recordRecentGame(gameId));
+    const id = window.setTimeout(() => {
+      viewportRef.current?.startRun();
+    }, 40);
+    return () => window.clearTimeout(id);
+  }, [mode, gameId]);
 
   const handleStartGame = useCallback(() => {
     if (document.activeElement instanceof HTMLElement) {
@@ -97,30 +81,20 @@ export default function App() {
     }
     const id = activeGameIdRef.current;
     setRecentGames(recordRecentGame(id));
-    syncGameUrlParam(id);
     setPhase('playing');
     document.body.dataset.state = 'playing';
     setVictory(false);
     viewportRef.current?.startRun();
+  }, []);
+
+  /** Lobby → game. A real navigation keeps the URL shareable and the page cold-start predictable. */
+  const handleLaunchGame = useCallback((id: GameId) => {
+    setRecentGames(recordRecentGame(id));
+    navigateTo(playPagePath(id));
   }, []);
 
   const handleSelectGame = useCallback((id: GameId) => {
     setActiveGameId(id);
-    syncGameUrlParam(id);
-  }, []);
-
-  const handleLaunchGame = useCallback((id: GameId) => {
-    if (document.activeElement instanceof HTMLElement) {
-      document.activeElement.blur();
-    }
-    setActiveGameId(id);
-    activeGameIdRef.current = id;
-    setRecentGames(recordRecentGame(id));
-    syncGameUrlParam(id);
-    setPhase('playing');
-    document.body.dataset.state = 'playing';
-    setVictory(false);
-    viewportRef.current?.startRun();
   }, []);
 
   const handleToggleFavorite = useCallback((id: GameId) => {
@@ -138,9 +112,13 @@ export default function App() {
   }, []);
 
   const handleBackToArcade = useCallback(() => {
+    if (mode === 'play') {
+      navigateTo(GAMES_PATH);
+      return;
+    }
     setPhase('title');
     document.body.dataset.state = 'title';
-  }, []);
+  }, [mode]);
 
   const handleToggleMute = useCallback(() => {
     setMuted((prev) => {
@@ -183,7 +161,11 @@ export default function App() {
     (code: string) => {
       const cur = phaseRef.current;
       if (cur === 'title' && (code === 'Enter' || code === 'Space')) {
-        handleStartGame();
+        if (mode === 'lobby') {
+          handleLaunchGame(activeGameIdRef.current);
+        } else {
+          handleStartGame();
+        }
       } else if (cur === 'playing' && (code === 'Escape' || code === 'KeyP')) {
         setPhase('paused');
         document.body.dataset.state = 'paused';
@@ -195,7 +177,7 @@ export default function App() {
         handleToggleMute();
       }
     },
-    [handleStartGame, handleToggleMute],
+    [handleLaunchGame, handleStartGame, handleToggleMute, mode],
   );
 
   return (
@@ -222,7 +204,6 @@ export default function App() {
           quality={quality}
           onSelectGame={handleSelectGame}
           onLaunchGame={handleLaunchGame}
-          onStartGame={handleStartGame}
           onToggleFavorite={handleToggleFavorite}
           onCycleQuality={handleCycleQuality}
         />

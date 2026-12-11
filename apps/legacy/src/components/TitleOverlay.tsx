@@ -8,6 +8,7 @@ import {
   getGameMeta,
 } from '../games/shared/catalog';
 import { getDateKey } from '../games/shared/rules50';
+import { gamePagePath, playPagePath } from '../routing';
 import type { GameCategory, GameId, GameMeta, QualityPreset } from '../games/types';
 import { GameCoverArt } from './GameCoverArt';
 
@@ -22,7 +23,6 @@ interface TitleOverlayProps {
   quality: QualityPreset;
   onSelectGame: (id: GameId) => void;
   onLaunchGame: (id: GameId) => void;
-  onStartGame: () => void;
   onToggleFavorite: (id: GameId) => void;
   onCycleQuality: () => void;
 }
@@ -36,7 +36,6 @@ export function TitleOverlay({
   quality,
   onSelectGame,
   onLaunchGame,
-  onStartGame,
   onToggleFavorite,
   onCycleQuality,
 }: TitleOverlayProps) {
@@ -201,28 +200,26 @@ export function TitleOverlay({
             </p>
 
             <div className="flex flex-wrap items-center gap-3 mb-4">
-              <button
-                type="button"
+              <a
+                href={playPagePath(activeGame.id)}
                 data-start="true"
-                onClick={onStartGame}
                 style={{ backgroundColor: activeGame.accentHex }}
-                className="px-6 py-3 inline-flex items-center gap-2 text-sm sm:text-base font-display font-bold text-slate-950 rounded-lg shadow-lg hover:brightness-110 active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
+                className="px-6 py-3 inline-flex items-center gap-2 text-sm sm:text-base font-display font-bold text-slate-950 rounded-lg shadow-lg hover:brightness-110 active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer no-underline"
               >
                 <Play className="w-4 h-4 fill-slate-950" />
                 Play {activeGame.title}
-              </button>
+              </a>
 
-              <button
-                type="button"
-                onClick={() => onLaunchGame(dailyGame.id)}
-                className="px-4 py-3 inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-100 bg-[#111827]/95 border border-slate-700 rounded-lg hover:border-slate-500 transition-colors whitespace-nowrap cursor-pointer"
+              <a
+                href={playPagePath(dailyGame.id)}
+                className="px-4 py-3 inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-100 bg-[#111827]/95 border border-slate-700 rounded-lg hover:border-slate-500 transition-colors whitespace-nowrap cursor-pointer no-underline"
               >
                 <Calendar className="w-4 h-4 text-emerald-400" />
                 <span>
                   Daily Pick: {dailyGame.title}
                   {isDailyDone ? ' (Cleared)' : ''}
                 </span>
-              </button>
+              </a>
             </div>
 
             <p className="text-xs text-slate-400 tracking-wide">
@@ -319,11 +316,10 @@ export function TitleOverlay({
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
                 {recentGameMetas.map((g) => (
-                  <button
+                  <a
                     key={`recent-${g.id}`}
-                    type="button"
-                    onClick={() => onLaunchGame(g.id)}
-                    className="group text-left rounded-lg border border-slate-800 bg-[#111827] hover:border-slate-500 overflow-hidden transition-all cursor-pointer"
+                    href={playPagePath(g.id)}
+                    className="group block text-left rounded-lg border border-slate-800 bg-[#111827] hover:border-slate-500 overflow-hidden transition-all cursor-pointer no-underline"
                   >
                     <div className="aspect-[16/10] w-full overflow-hidden">
                       <div className="w-full h-full group-hover:scale-105 transition-transform duration-300">
@@ -343,7 +339,7 @@ export function TitleOverlay({
                         Best {bestScores[g.id] ?? 0}
                       </div>
                     </div>
-                  </button>
+                  </a>
                 ))}
               </div>
             </section>
@@ -390,10 +386,9 @@ export function TitleOverlay({
                       style={isActive ? { borderColor: g.accentHex } : undefined}
                     >
                       {/* Thumbnail area: clicks launch directly */}
-                      <button
-                        type="button"
-                        onClick={() => onLaunchGame(g.id)}
-                        className="relative aspect-[16/10] w-full overflow-hidden text-left cursor-pointer"
+                      <a
+                        href={playPagePath(g.id)}
+                        className="relative block aspect-[16/10] w-full overflow-hidden text-left cursor-pointer no-underline"
                         aria-label={`Play ${g.title}`}
                       >
                         <div className="w-full h-full group-hover:scale-[1.04] transition-transform duration-300">
@@ -419,7 +414,7 @@ export function TitleOverlay({
                           <Play className="w-3 h-3 fill-slate-950" />
                           Play
                         </span>
-                      </button>
+                      </a>
 
                       {/* Top-right favorite button */}
                       <button
@@ -437,13 +432,12 @@ export function TitleOverlay({
                       {/* Card body: crisp unboxed metadata */}
                       <div className="p-3 flex-1 flex flex-col justify-between gap-2">
                         <div>
-                          <button
-                            type="button"
-                            onClick={() => onLaunchGame(g.id)}
-                            className="text-left font-display text-sm font-bold text-white group-hover:text-sky-300 transition-colors line-clamp-1 cursor-pointer"
+                          <a
+                            href={gamePagePath(g.id)}
+                            className="block text-left font-display text-sm font-bold text-white group-hover:text-sky-300 transition-colors line-clamp-1 cursor-pointer no-underline"
                           >
                             {g.title}
-                          </button>
+                          </a>
                           <div className="text-[11px] text-slate-400 mt-0.5 truncate">
                             {g.genre} · {best > 0 ? `Best ${best}` : g.difficulty}
                           </div>
@@ -458,14 +452,13 @@ export function TitleOverlay({
                             <Eye className="w-3 h-3" />
                             3D Preview
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => onLaunchGame(g.id)}
-                            className="text-[11px] font-semibold transition-colors cursor-pointer"
+                          <a
+                            href={playPagePath(g.id)}
+                            className="text-[11px] font-semibold transition-colors cursor-pointer no-underline"
                             style={{ color: g.accentHex }}
                           >
                             Launch →
-                          </button>
+                          </a>
                         </div>
                       </div>
                     </article>

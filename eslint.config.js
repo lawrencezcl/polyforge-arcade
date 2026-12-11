@@ -7,7 +7,18 @@ import tseslint from 'typescript-eslint';
 export default tseslint.config(
   // apps/legacy is excluded entirely: it is the frozen pre-rebuild app, it is
   // not lint-clean, and it will be replaced by the new packages/games/portal.
-  { ignores: ['dist/**', 'node_modules/**', 'generated-3d/**', 'coverage/**', 'apps/legacy/**'] },
+  {
+    ignores: [
+      'dist/**',
+      'node_modules/**',
+      'generated-3d/**',
+      'coverage/**',
+      'apps/legacy/**',
+      // `wrangler dev` unpacks a bundle under infra/.wrangler/tmp; it is
+      // generated code, not ours to lint.
+      '**/.wrangler/**',
+    ],
+  },
   js.configs.recommended,
   tseslint.configs.recommended,
   { languageOptions: { globals: { ...globals.browser, ...globals.node } } },

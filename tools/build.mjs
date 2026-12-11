@@ -1,7 +1,9 @@
 /**
  * `pnpm build` — one pipeline:
  *
- *   1. legacy app        → dist/            (unchanged production site)
+ *   1. legacy app        → dist/            (the site at `/`)
+ *   1b. legacy prerender → dist/index.html, dist/games/<slug>/,
+ *                          dist/play/<slug>/, dist/og/*.png, dist/404.html
  *   2. new portal        → dist/next/
  *   3. catalog for the Worker → apps/worker/src/catalog.gen.json (generated)
  *   4. prerender         → dist/next/game/<slug>/index.html, home, /games
@@ -13,7 +15,7 @@
  *   SITE_URL     public origin, default https://madeplay.fun
  *   PORTAL_BASE  portal base path, default /next/ (set to / when switching)
  */
-import { readFile, readdir, writeFile, mkdir } from 'node:fs/promises';
+import { copyFile, readFile, readdir, writeFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build as viteBuild } from 'vite';
@@ -21,6 +23,8 @@ import { generateCatalog, CATALOG_PATH } from './gen-catalog.mjs';
 import { headersFile } from './headers.mjs';
 import { prerender, absoluteUrl } from './prerender.mjs';
 import { loadGameMetas } from './game-meta.mjs';
+import { dailyIndex, loadLegacyCatalog, todayKey } from './legacy-games.mjs';
+import { prerenderLegacy } from './legacy-prerender.mjs';
 import {
   brotliSize,
   collectManifestFiles,
@@ -58,16 +62,29 @@ async function buildPortal() {
 // ---------------------------------------------------------------------------
 
 function robotsFile() {
-  return ['User-agent: *', 'Allow: /', `Sitemap: ${SITE_URL.replace(/\/$/, '')}/sitemap.xml`, ''].join('\n');
+  return [
+    'User-agent: *',
+    'Allow: /',
+    'Disallow: /api/',
+    // The in-progress portal is a preview surface until it has games of its own;
+    // keeping it out of the index avoids offering crawlers empty pages.
+    'Disallow: /next/',
+    '',
+    `Sitemap: ${SITE_URL.replace(/\/$/, '')}/sitemap.xml`,
+    '',
+  ].join('\n');
 }
 
-function sitemapFile(gameSlugs) {
-  const pages = ['', 'games', ...gameSlugs.map((slug) => `game/${slug}`)];
-  const urls = pages
-    .map((route) => {
-      const loc = absoluteUrl(SITE_URL, PORTAL_BASE, route);
-      return `  <url><loc>${loc}</loc><lastmod>${new Date().toISOString().slice(0, 10)}</lastmod></url>`;
-    })
+/**
+ * @param {Array<{loc: string, priority?: string}>} entries
+ */
+function sitemapFile(entries) {
+  const today = new Date().toISOString().slice(0, 10);
+  const urls = entries
+    .map(
+      ({ loc, priority }) =>
+        `  <url><loc>${loc}</loc><lastmod>${today}</lastmod>${priority ? `<priority>${priority}</priority>` : ''}</url>`
+    )
     .join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
 }
@@ -92,11 +109,11 @@ function webmanifestFile() {
   };
 }
 
-async function writeSiteFiles(gameSlugs) {
+async function writeSiteFiles(sitemapEntries) {
   log('writing _headers, robots.txt, sitemap.xml, manifest and icons');
   await writeFile(path.join(DIST_DIR, '_headers'), headersFile(), 'utf8');
   await writeFile(path.join(DIST_DIR, 'robots.txt'), robotsFile(), 'utf8');
-  await writeFile(path.join(DIST_DIR, 'sitemap.xml'), sitemapFile(gameSlugs), 'utf8');
+  await writeFile(path.join(DIST_DIR, 'sitemap.xml'), sitemapFile(sitemapEntries), 'utf8');
   await writeFile(
     path.join(PORTAL_DIST, 'manifest.webmanifest'),
     JSON.stringify(webmanifestFile(), null, 2) + '\n',
@@ -188,6 +205,22 @@ async function measureBudgets(metas) {
 // ---------------------------------------------------------------------------
 
 await buildLegacy();
+
+// 1b. Legacy prerender — this is what makes the shipped site crawlable.
+const legacy = await loadLegacyCatalog();
+const dailySlug = legacy.games[dailyIndex(legacy.games.length, todayKey())].id;
+const origin = SITE_URL.replace(/\/+$/, '');
+log(`prerendering legacy site (${legacy.games.length} games, daily ${dailySlug})`);
+const legacyResult = await prerenderLegacy({
+  distDir: DIST_DIR,
+  games: legacy.games,
+  categories: legacy.categories,
+  origin,
+  dailySlug,
+});
+log(`legacy prerender wrote ${legacyResult.written.length} page(s) + ${legacyResult.ogImages} og image(s)`);
+await copyFile(path.join(REPO_ROOT, 'tools/brand.svg'), path.join(DIST_DIR, 'favicon.svg'));
+
 await buildPortal();
 
 log(`writing catalog → ${path.relative(REPO_ROOT, CATALOG_PATH)}`);
@@ -198,7 +231,21 @@ log(`prerendering ${catalog.games.length} game page(s)`);
 const result = await prerender({ distDir: DIST_DIR, siteUrl: SITE_URL, base: PORTAL_BASE });
 log(`prerender wrote ${result.written.length} page(s)`);
 
-await writeSiteFiles(catalog.games.map((game) => game.id));
+// Sitemap: every real page the site serves. The portal only contributes once it
+// actually has games — an empty catalog page in the sitemap is worse than none.
+const sitemapEntries = legacyResult.sitemapPaths.map(({ path: route, priority }) => ({
+  loc: `${origin}${route}`,
+  priority,
+}));
+if (catalog.games.length > 0) {
+  sitemapEntries.push({ loc: absoluteUrl(SITE_URL, PORTAL_BASE, ''), priority: '0.5' });
+  sitemapEntries.push({ loc: absoluteUrl(SITE_URL, PORTAL_BASE, 'games'), priority: '0.5' });
+  for (const game of catalog.games) {
+    sitemapEntries.push({ loc: absoluteUrl(SITE_URL, PORTAL_BASE, `game/${game.id}`), priority: '0.5' });
+  }
+}
+
+await writeSiteFiles(sitemapEntries);
 
 const budgets = await measureBudgets(await loadGameMetas(path.join(REPO_ROOT, 'games')));
 console.log(formatBudgetReport(budgets));

@@ -39,14 +39,23 @@ describe('headersFile', () => {
     expect(file).toContain('/next/*\n  ! Content-Security-Policy');
   });
 
-  it('gives hashed assets immutable caching and HTML must-revalidate', () => {
+  it('gives hashed assets immutable caching and HTML an edge-revalidated window', () => {
     const file = headersFile();
     expect(file).toContain(
-      '/assets/*\n  ! Cache-Control\n  Cache-Control: public, max-age=31556952, immutable'
+      '/assets/*\n  ! Cache-Control\n  Cache-Control: public, max-age=31536000, immutable'
     );
     expect(file).toContain(
-      '/next/assets/*\n  ! Cache-Control\n  Cache-Control: public, max-age=31556952, immutable'
+      '/next/assets/*\n  ! Cache-Control\n  Cache-Control: public, max-age=31536000, immutable'
     );
-    expect(file).toContain('Cache-Control: public, max-age=0, must-revalidate');
+    // HTML stays fresh for browsers but may be reused at the edge for a minute,
+    // and served stale for a day while it revalidates.
+    expect(file).toContain('Cache-Control: public, max-age=0, s-maxage=60, stale-while-revalidate=86400');
+  });
+
+  it('caches prerendered OG images immutably and site files briefly', () => {
+    const file = headersFile();
+    expect(file).toContain('/og/*\n  ! Cache-Control\n  Cache-Control: public, max-age=31536000, immutable');
+    expect(file).toContain('/sitemap.xml\n  ! Cache-Control\n  Cache-Control: public, max-age=3600');
+    expect(file).toContain('/robots.txt\n  ! Cache-Control\n  Cache-Control: public, max-age=86400');
   });
 });

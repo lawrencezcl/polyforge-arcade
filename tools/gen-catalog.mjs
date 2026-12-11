@@ -11,6 +11,7 @@ import { loadGameMetas } from './game-meta.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const CATALOG_PATH = path.join(REPO_ROOT, 'apps/worker/src/catalog.gen.json');
+export const LEGACY_IDS_PATH = path.join(REPO_ROOT, 'apps/worker/src/legacy-games.gen.json');
 
 /**
  * Pure core, unit tested. `entries` is [{ slug, meta }]; `now` fixes the
@@ -50,9 +51,35 @@ export async function generateCatalog(options = {}) {
   return json;
 }
 
+/**
+ * The legacy arcade's 60 slugs, for the Worker's deep-link redirects. Generated
+ * from the same catalog the site prerenders from, so a link either resolves to a
+ * page that exists or cleanly falls back to the catalog.
+ *
+ * @param {{ outPath?: string, now?: Date }} [options]
+ * @returns {Promise<string[]>}
+ */
+export async function generateLegacyIds(options = {}) {
+  const { loadLegacyCatalog } = await import('./legacy-games.mjs');
+  const outPath = options.outPath ?? LEGACY_IDS_PATH;
+  const { games } = await loadLegacyCatalog();
+  const ids = games.map((game) => game.id).sort();
+  const payload = {
+    version: 1,
+    generatedAt: (options.now ?? new Date()).toISOString(),
+    ids,
+  };
+  await mkdir(path.dirname(outPath), { recursive: true });
+  await writeFile(outPath, JSON.stringify(payload, null, 2) + '\n', 'utf8');
+  return ids;
+}
+
 const invokedDirectly = process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href;
 if (invokedDirectly) {
   const json = await generateCatalog();
   const { games } = JSON.parse(json);
-  console.log(`[catalog] wrote ${CATALOG_PATH} (${games.length} games)`);
+  const legacyIds = await generateLegacyIds();
+  console.log(
+    `[catalog] wrote ${CATALOG_PATH} (${games.length} portal games) and ${LEGACY_IDS_PATH} (${legacyIds.length} legacy slugs)`
+  );
 }

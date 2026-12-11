@@ -21,3 +21,4 @@ apps/worker/src/catalog.gen.json
 # Raw generated models stay on the maintainer's machine (generated-3d/); only
 # optimized props are committed.
 art-src/**/raw/
+apps/worker/src/legacy-games.gen.json
