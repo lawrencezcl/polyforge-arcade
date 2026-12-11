@@ -1,5 +1,10 @@
 name: CI
 
+# Every push to main ships if — and only if — every check above passes. The
+# deploy step is the last step of the same job for that reason: a red run
+# never replaces what is live, and there is no separate deploy workflow that
+# could drift from the gates.
+
 on:
   pull_request:
   push:
@@ -13,6 +18,9 @@ concurrency:
 jobs:
   ci:
     runs-on: ubuntu-latest
+    # Surfaces each deploy under the repository's Deployments tab, and gives
+    # somewhere to hang a required reviewer if main ever needs one.
+    environment: production
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -33,3 +41,63 @@ jobs:
         with:
           name: dist
           path: dist
+
+      # `dist/` is the artifact wrangler.jsonc points at, so this uploads the
+      # exact bytes the tests just ran against.
+      - name: Deploy to Cloudflare
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        # Not a dependency: rule 4 in AGENTS.md keeps the dependency list
+        # frozen, and a pinned CLI version means CI deploys with the same
+        # wrangler the maintainer runs locally (scripts/mp-env.sh).
+        run: npx --yes wrangler@4.172.1 deploy --config infra/wrangler.jsonc
+
+      # A deploy that returns 0 only means the upload succeeded. These are the
+      # properties the prerender exists to guarantee, so assert them on the
+      # live origin rather than trusting the build log.
+      - name: Smoke-check the live site
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          base=https://madeplay.fun
+
+          expect() { # <path> <want-status> [tries]
+            local path=$1 want=$2 tries=${3:-6} code i
+            for i in $(seq 1 "$tries"); do
+              code=$(curl -sS -o /dev/null -m 15 -w '%{http_code}' "$base$path" || echo 000)
+              if [ "$code" = "$want" ]; then
+                printf '  ok   %-26s %s\n' "$path" "$code"
+                return 0
+              fi
+              sleep 5
+            done
+            printf '  FAIL %-26s %s (want %s)\n' "$path" "$code" "$want"
+            return 1
+          }
+
+          # Real documents for every route, a real 404 for the rest.
+          expect / 200
+          expect /games 200
+          expect /games/crash-lab 200
+          expect /play/crash-lab 200
+          expect /robots.txt 200
+          expect /sitemap.xml 200
+          expect /definitely-not-a-page 404 2
+
+          # The old share format still resolves to the new page, permanently.
+          redirect=$(curl -sS -o /dev/null -m 15 -w '%{http_code} %{redirect_url}' "$base/?game=crash-lab")
+          echo "  legacy/?game= → $redirect"
+          [ "$redirect" = "301 $base/play/crash-lab" ]
+
+          # Discovery files describe the pages that exist.
+          curl -sS -m 15 "$base/robots.txt" | grep -q "^Sitemap: $base/sitemap.xml$"
+          curl -sS -m 15 "$base/sitemap.xml" | grep -q "<loc>$base/games/crash-lab</loc>"
+
+          # Per-game metadata, not one shared shell: two pages, two titles.
+          title_of() { curl -sS -m 15 "$base$1" | tr -d '\n' | sed -n 's:.*<title>\([^<]*\)</title>.*:\1:p'; }
+          first=$(title_of /games/crash-lab)
+          second=$(title_of /games/neon-drift)
+          echo "  titles: '$first' vs '$second'"
+          [ -n "$first" ] && [ -n "$second" ] && [ "$first" != "$second" ]
