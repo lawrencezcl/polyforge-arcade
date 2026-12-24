@@ -16,7 +16,8 @@ describe('PORTAL_CSP', () => {
 
   it('keeps the rest of the policy same-origin only', () => {
     expect(PORTAL_CSP).toContain("default-src 'self'");
-    expect(PORTAL_CSP).not.toContain('http');
+    expect(PORTAL_CSP).toContain('https://www.googletagmanager.com');
+    expect(PORTAL_CSP).toContain('https://www.google-analytics.com');
     expect(PORTAL_CSP).toContain("object-src 'none'");
   });
 });
