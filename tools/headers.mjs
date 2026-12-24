@@ -10,11 +10,11 @@
 // allowing them; scripts stay 'self' with 'unsafe-inline' as a safety net.
 export const LEGACY_CSP = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
+  "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com",
   "img-src 'self' data: blob:",
-  "connect-src 'self'",
+  "connect-src 'self' https://www.google-analytics.com https://region1.google-analytics.com",
   "media-src 'self'",
   "object-src 'none'",
   "base-uri 'self'",
@@ -29,11 +29,11 @@ export const LEGACY_CSP = [
 // 'unsafe-inline' is needed.
 export const PORTAL_CSP = [
   "default-src 'self'",
-  "script-src 'self' 'wasm-unsafe-eval'",
+  "script-src 'self' 'wasm-unsafe-eval' https://www.googletagmanager.com",
   "style-src 'self'",
   "img-src 'self' data: blob:",
   "font-src 'self'",
-  "connect-src 'self'",
+  "connect-src 'self' https://www.google-analytics.com https://region1.google-analytics.com",
   "media-src 'self'",
   "worker-src 'self' blob:",
   "object-src 'none'",
