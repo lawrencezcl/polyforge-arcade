@@ -4,4 +4,4 @@ function gtag() {
 }
 window.gtag = gtag;
 gtag('js', new Date());
-gtag('config', 'G-222K4S35M2');
+gtag('config', 'G-MM46L13X6N');
